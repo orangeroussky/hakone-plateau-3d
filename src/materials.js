@@ -67,10 +67,9 @@ export function buildMaterials(src) {
       else if(S==8){float row=floor(vW.y/.075);float j=max(ln(vW.x/.22+mod(row,2.)*.5,.03,pxu/.22),ln(vW.y/.075,.08,pxv/.075));pal*=.75+.5*h21(vec2(floor(vW.x/.22+mod(row,2.)*.5),row))*nr+.25*(1.-nr);pal=mix(pal,acc*.7,j*.5*nr*(1.-smoothstep(.02,.07,pxv)));rc=vec4(.18,.24,.82,.84);pane=3.;fr=acc;pal=mix(pal,acc,step(f.y,.07)*step(.5,id.y));}
       else if(S==10){float j=ln(vW.y/.23,.03,pxv/.23);pal*=1.-.3*j*(1.-smoothstep(.06,.2,pxv));rc=gf?vec4(.22,.1,.78,.8):vec4(.26,.34,.74,.78);ex=step(.38,r1);fr=mix(vec3(.45),vec3(.05,.045,.04),step(.4,fract(h*3.3)));pal=mix(pal,pal*vec3(.72,.66,.6),step(.6,fract(h*9.1))*step(vW.y,fh));}
       if(shopf&&S!=2&&S!=4){rc=vec4(.03,.02,.97,.8);ex=1.;pane=S==7?4.:3.;fr=S==7?acc:vec3(.1,.09,.08);}
-      if(L<1.5)ex=0.;ex*=top;float win,frm,arch=0.;
+      if(L<1.5)ex=0.;ex*=top;float win,frm;
       vec3 V=normalize(vWP-cameraPosition),dpx=dFdx(vWP),dpy=dFdy(vWP),N0=normalize(cross(dpx,dpy)),T=normalize(cross(dpy,N0)*dFdx(vW.x)+cross(N0,dpx)*dFdy(vW.x)+1e-9);float Vn=max(-dot(V,N0),.09),Vx=dot(V,T)/Vn,Vy=V.y/Vn,dep=(shopf?.32:S==7?.06:S==2?.08:.15)*(1.-far);vec2 pf=f+vec2(Vx/cw,Vy/fh)*dep;
-      if(S==9){float x=f.x*2.-1.,y=vW.y,lim=1.1+(ev-2.6)*sqrt(max(0.,1.-x*x));arch=smoothstep(lim+pxv,lim-pxv,y)*step(.9,y)*step(4.,L);win=0.;frm=0.;pal*=.8+.2*abs(fract(vW.x/.2)*2.-1.);pal=mix(pal,vec3(.8),(1.-smoothstep(.22,.22+pxv,abs(y-lim)))*step(.9,y));
-        vec3 in_=vec3(.035,.033,.03);float tr=step(1.1,y)*step(y,3.6);in_=mix(in_,vec3(.62,.6,.56),tr);in_=mix(in_,vec3(.42,.05,.03),tr*step(1.5,y)*step(y,1.75));in_=mix(in_,vec3(.03,.04,.05),step(2.2,y)*step(y,2.95)*step(.1,fract(vW.x/2.)));pal=mix(pal,in_,arch);}
+      if(S==9){win=0.;frm=0.;pal*=.8+.2*abs(fract(vW.x/.2)*2.-1.);}
       else{win=box(f,rc,aa)*ex;frm=box(f,rc+vec4(-.03,-.022,.03,.022),aa)*ex;}
       float jam=win*(1.-box(pf,rc,aa));float px=(pf.x-rc.x)/max(rc.z-rc.x,.01),py=(pf.y-rc.y)/max(rc.w-rc.y,.01),apx=aa.x/max(rc.z-rc.x,.01),apy=aa.y/max(rc.w-rc.y,.01);float mul=ln(px*pane,.018*pane,apx*pane);
       float ku=0.;if(S==2&&!gf||S==7&&!shopf){float kx=S==2?9.:6.,ky=S==2?6.:4.;ku=max(ln(px*kx,.075,apx*kx),ln(py*ky,.075,apy*ky));ku=mix(ku,.3,smoothstep(.15,.5,apx*kx));mul=max(mul,ku);if(S==2)mul=max(mul,ln(px*3.,.05,apx*3.));}
@@ -90,7 +89,7 @@ export function buildMaterials(src) {
       vec3 jc=pal*(pf.y>rc.w?.28:pf.y<rc.y?.95:.5);diffuseColor.rgb=mix(mix(pal,fr,frm*.92),glass,win);diffuseColor.rgb=mix(diffuseColor.rgb,jc,jam);win*=1.-jam;gWin=win*(1.-cur*.6);${HQ ? 'if(win<.5){float dg=exp(-length(vWP-cameraPosition)*.07);diffuseColor.rgb*=1.+((nz(vW*1.9+h).g-.5)*.32+(h21(floor(vW*160.))-.5)*.1)*dg;}' : ''}gGloss=S==5||S==6?.55:.86;
       float ratio=S==2?.93:(shopf?min(1.,uLit*1.7):S==1?min(1.,uLit*1.15):S==10?uLit*.8:uLit);float on=mix(step(r2,ratio)*smoothstep(r1*.75,r1*.75+.2,uNight),ratio*uNight,far);
       gLit=on*win;vec3 wc=S==2?vec3(1.,.60,.17):mix(vec3(1.,.42,.12),vec3(1.,.66,.33),fract(r2*7.3));gWarm=wc*(.55+.7*fract(r1*5.1))*(S==2?1.05:1.)*(cur>.5?.75:1.)*(shopf?1.7:1.)*(.8+.35*py);
-      if(S==9)gWarm=vec3(1.,.75,.45)*.6;if(S==9)gLit=arch*uNight*(.35+.65*step(2.2,vW.y)*step(vW.y,2.95));if(S==2){gWarm+=0.;}`,
+      if(S==2){gWarm+=0.;}`,
     rough: 'roughnessFactor=mix(gGloss,.08,gWin*(1.-.6*step(.6,gLit)));',
     emis: 'totalEmissiveRadiance+=(shopf?gWarm*glass*3.2:gWarm)*gLit*.85+diffuseColor.rgb*lampGlow(vW.y)*1.15;if(S==2)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.55,.2)*uNight*.5*(1.-gWin);if(S==3)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.6,.28)*uNight*.55*smoothstep(ev*.35,ev,vW.y)*(1.-gWin);if(shopf)totalEmissiveRadiance+=glass*gWin*.55*(1.-uNight);'
   });

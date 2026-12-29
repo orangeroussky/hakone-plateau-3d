@@ -69,6 +69,7 @@ for _, t, g, _ in W:
         l_ = LineString(g); q_ = np.array([l_.interpolate(s_).coords[0] for s_ in np.arange(0, l_.length, .7)]); i_ = np.rint((q_[:, 0]-CORE[0])/CSTEP).astype(int); j_ = np.rint((q_[:, 1]-CORE[1])/CSTEP).astype(int); m_ = (i_ >= 0)&(j_ >= 0)&(i_ < len(cx))&(j_ < len(cy)); _cl[j_[m_], i_[m_]] = True
 _cl &= ~inw; dc_, ci_ = distance_transform_edt(~_cl, return_indices=True); dc_ = dc_*CSTEP; _cap = CZ[tuple(ci_)]+.03+np.maximum(0, dc_-7)*.3; _m = (shapely.contains_xy(ROAD.buffer(1.2), CX, CY)&(dc_ < 10)|shapely.contains_xy(ROAD.buffer(CSTEP*1.6), CX, CY)&(dc_ < 7.5))&(CZ > _cap)&(CZ < _cap+4.5)
 log("road cap cells", int((_m&(CZ > _cap+.3)).sum()), "max", round(float((CZ-_cap)[_m].max()), 2)); CZ = np.where(_m, _cap, CZ)
+exec(open(ROOT/"scripts/station.py", encoding="utf-8").read().split("#==PART2")[0])      # 駅構内(線路・ホーム)の地盤
 CZ[inw] = np.minimum(CZ[inw], WZ[inw]-.55)
 # 車道橋のたもと: 川岸へ落ち込む路面を橋の高さに保つ
 _ends = []
@@ -159,15 +160,11 @@ for m in ("77", "78", "87", "88"):
             if abs(n[2]) < .3 and Lw > 1: WP.append((len(foot)-1, r[0][ul.argmin(), :2], r[0][ul.argmax(), :2], n[:2]/np.linalg.norm(n[:2]), r[0][:, 2].min(), r[0][:, 2].max(), Lw, r[0][ul < ul.min()+.15, 2].max(), r[0][ul > ul.max()-.15, 2].max()))
             walls.append(t); wuv.append(np.stack([u, t[..., 2]-zb], -1)); wuv2.append(np.broadcast_to([h, min(max(z0+eave-zb, 2.6), 60)/60], t.shape[:2]+(2,)))
         e.clear()
-# PLATEAUの不正な屋根面(1頂点だけ地面に落ちた三角形)を除き、駅ホームの正面はアーチ壁でふさぐ
+# PLATEAUの不正な屋根面(1頂点だけ地面に落ちた三角形)を除き、駅ホームは scripts/station.py + parts_station.py で立体に作る
 roofs, rid = np.concatenate(roofs), np.concatenate([np.atleast_1d(r) for r in rid]).astype(int); _n = np.cross(roofs[:, 1]-roofs[:, 0], roofs[:, 2]-roofs[:, 0]); _nz = abs(_n[:, 2])/np.maximum(np.linalg.norm(_n, axis=1), 1e-9); _lo = roofs[..., 2].min(1); _hi = roofs[..., 2].max(1); _z0 = np.array([b[2] for b in bl])[rid]
 _bad = (_nz < .5)&(_hi-_lo > 6)&(_lo < _z0+.6)&(np.linalg.norm(_n, axis=1)/2 > 25); _bad |= (_nz < .6)&(_hi-_lo > 8)&(_lo < 0)&(np.hypot(roofs[..., 0].mean(1)-60, roofs[..., 1].mean(1)-60) < 60); log("bad roof faces", int(_bad.sum())); roofs, rid = roofs[~_bad], rid[~_bad]
 incore = shapely.contains_xy(corebox, roofs[..., 0].mean(1), roofs[..., 1].mean(1))   # 屋根の書き出しは写真補正後
-_i = int(np.argmin([np.hypot(b[0]-50.9, b[1]-61.6) for b in bl])); _u = 0
-for _a, _b, _t in (((9.7, 36.1), (45.9, 52.8), 9.6), ((45.9, 52.8), (138, 83.5), 8.5)):
-    _a, _b = np.array(_a), np.array(_b); _L = np.hypot(*(_b-_a)); _n = np.array([(_b-_a)[1], -(_b-_a)[0]])/_L*.2; _a, _b = _a+_n, _b+_n; _z = [ZB[_i]-.6, _t]
-    _q = np.array([[*_a, _z[0]], [*_b, _z[0]], [*_b, _z[1]], [*_a, _z[1]]]); _uv = np.array([[_u, -.6], [_u+_L, -.6], [_u+_L, _z[1]-ZB[_i]], [_u, _z[1]-ZB[_i]]]); _u += _L; _f = np.array([[0, 1, 2], [0, 2, 3]])
-    walls.append(_q[_f]); wuv.append(_uv[_f]); wuv2.append(np.broadcast_to([.31, (bl[_i][3]-ZB[_i])/60], (2, 3, 2))); wuv3.append(np.broadcast_to([(_i+.5)/2048, min(_L, 100)/100], (2, 3, 2)))
+exec(open(ROOT/"scripts/station.py", encoding="utf-8").read().split("#==PART2")[1])      # 波形屋根の棟を元データから外し、立体の部品に置き換える
 
 # 車道の真上に単独で建つ「建物」(元データの誤りとみられる)は除く
 OVER = [k for k, f in enumerate(foot) if 25 < f.area < 160 and f.intersection(ROAD).area > .92*f.area and bl[k][3]-bl[k][5] > 9]

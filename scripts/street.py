@@ -182,4 +182,5 @@ exec(open(ROOT/"scripts/river.py", encoding="utf-8").read())
 PR["bridge"] = {}
 for k_, i_ in dict(bra=0, brb=1, brc=2, brd=3, bre=4, brf=5, brg=6, brh=7, bri=8, brj=9, brk=10, brl=17, brm=18, brn=24).items():
     l_, _p, z_, L_, _k = DECKS[i_]; a_, b_ = np.array(l_.coords[0]), np.array(l_.coords[-1]); m_ = (a_+b_)/2; PR["bridge"][k_] = [round(float(q), 3) for q in (a_[0], z_[0]-Oz if False else z_[0], -a_[1], np.arctan2(*(b_-a_)[::-1]), m_[0], -m_[1])]
+for k_, v_ in STATION.items(): PR["bridge"][k_] = v_
 json.dump(PR, open(ROOT/"public/props.json", "w")); log("props", {k: len(v) for k, v in PR.items()}, "shrubs", len(extra))
