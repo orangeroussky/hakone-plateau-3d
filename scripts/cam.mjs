@@ -1,0 +1,9 @@
+// 自由な位置から撮影: node cam.mjs <url> <出力jpg> 名前:x,y,z,tx,ty,tz[,時刻] ... (yは地面/橋面からの高さ。g付きは絶対)
+import { chromium } from 'playwright-core'; const [url, out, ...L] = process.argv.slice(2);
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1000, height: 620 } }), err = [];
+p.on('console', m => ['error', 'warning'].includes(m.type()) && err.push(m.text().slice(0, 900))); p.on('pageerror', e => err.push(e.stack.slice(0, 500)));
+await p.goto(url + '?fixed=1&q=' + (process.env.Q || 'hi')); await p.waitForFunction('window.__ready||window.__fail', null, { timeout: 60000 }); const f = await p.evaluate('window.__fail'); if (f) console.log('FAIL', f);
+await p.addStyleTag({ content: 'body>*:not(canvas){display:none!important}' }); const S = [];
+for (const s of L) { const [n, v] = s.split(':'), a = v.split(',').map(Number); await p.evaluate(a => { const A = __app; A.ctl.update = () => { }; const h = (x, z) => { const y = A.ctl.floor(x, z, 60); return isFinite(y) ? y : 0; }, G = a[7] ? 0 : 1; A.setTime(a[6] || 14); const y0 = G ? h(a[0], a[2]) : 0; A.ctl.groundY = y0; A.cam.position.set(a[0], y0 + a[1], a[2]); A.cam.lookAt(a[3], (G ? h(a[3], a[5]) : 0) + a[4], a[5]); A.cam.updateMatrixWorld(); }, a); await p.waitForTimeout(900); S.push((await p.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')); }
+const W = 2, H = Math.ceil(S.length / W); const q = await b.newPage({ viewport: { width: 2000, height: 620 * H } }); await q.setContent('<body style="margin:0;font-size:0">' + S.map((s, i) => `<img style="width:1000px" src="data:image/jpeg;base64,${s}">`).join('')); await q.waitForTimeout(300); await q.screenshot({ path: out, type: 'jpeg', quality: 86 });
+if (err.length) console.log('警告', [...new Set(err)].slice(0, 4).join('\n')); await b.close();

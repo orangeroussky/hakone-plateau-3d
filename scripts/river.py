@@ -1,0 +1,51 @@
+# 川の造形: 写真にある 落差工(段差の堰)・白波・並んだ巨石・石積み護岸。流れの向きと岸からの距離は public/flow.png へ
+from scipy.ndimage import distance_transform_edt
+from scipy.spatial import cKDTree
+from shapely.ops import linemerge
+rv = np.random.default_rng(8); WZI = RegularGridInterpolator((cy, cx), WZ, bounds_error=False, fill_value=None); wz_ = lambda q: WZI(np.column_stack([q[:, 1], q[:, 0]]))
+CLN = []
+for nm in ("早川", "須雲川"):
+    m = linemerge([LineString(g) for _, t, g, _ in W if t.get("waterway") == "river" and t.get("name") == nm])
+    for l in (m.geoms if m.geom_type == "MultiLineString" else [m]):
+        l = l.intersection(corebox)
+        for k in (l.geoms if hasattr(l, "geoms") else [l]):
+            if k.geom_type == "LineString" and k.length > 30: CLN.append((nm, k))
+PT, TG = [], []
+for nm, l in CLN:
+    s = np.arange(0, l.length, 2.); c = np.array([l.interpolate(q).coords[0] for q in s]); c = gaussian_filter1d(c, 3, axis=0); t = np.gradient(c, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]+1e-9; PT.append(c); TG.append(t)
+KD = cKDTree(np.concatenate(PT)); TGA = np.concatenate(TG); DKA = unary_union([d[1] for d in DECKS]).buffer(7); AJ = Point(50, -27)
+weirs, wt_ = [], []; rocks2 = []
+for nm, l in CLN:
+    s = 18.
+    while s < l.length-18:
+        p = np.array(l.interpolate(s).coords[0]); step = rv.uniform(26, 44)
+        if AJ.distance(Point(p)) < 90: step = rv.uniform(20, 28)
+        t = TGA[KD.query(p)[1]]; n = np.array([-t[1], t[0]]); cut = LineString([p-n*22, p+n*22]).intersection(WATER); segs = [g for g in (cut.geoms if hasattr(cut, "geoms") else [cut]) if g.geom_type == "LineString" and g.length > 4]
+        if segs and not DKA.contains(Point(p)):
+            g = max(segs, key=lambda g: -g.distance(Point(p))*10+g.length); a, b = np.array(g.coords[0]), np.array(g.coords[-1]); h = rv.uniform(.45, .8); weirs.append((a, b, t, h)); m = max(6, int(np.hypot(*(b-a))/1.1)); u = np.linspace(-.02, 1.02, m+1)[:, None]; base = a+(b-a)*u; wob = gaussian_filter1d(rv.normal(0, .5, m+1), 1)[:, None]
+            R = [(-8, .02), (-3, h*.55), (-.5, h*.95), (0, h), (.22, h*.86), (.42, h*.45), (.55, .06), (.9, -.04)]; P = []
+            for ds, dz in R: q = base+t*(ds+(wob*.35 if ds > -4 else 0)); P.append(np.column_stack([q, wz_(q)+dz]))
+            for i in range(len(P)-1):
+                for j in range(m): wt_ += [[P[i][j], P[i+1][j], P[i+1][j+1]], [P[i][j], P[i+1][j+1], P[i][j+1]]]
+            W_ = np.hypot(*(b-a))
+            for ds, gap, sz in ((1.7, 1.0, .55), (3.4, 1.25, .5), (5.6, 1.5, .5)):
+                for v in np.arange(.3, W_, gap):
+                    if rv.random() < .82: q = a+(b-a)*(v/W_)+t*(ds+rv.normal(0, .25)); rocks2.append((q, sz*rv.uniform(.7, 1.25), -.05))
+            for e_, sg in ((a, -1), (b, 1)):       # 堰の両袖の石積み
+                for ds in np.arange(-3, 6, .7):
+                    for o_ in (0, .7, 1.4): q = e_+(b-a)/W_*sg*(o_+.2)+t*(ds+rv.normal(0, .15)); rocks2.append((q, rv.uniform(.4, .62), .12+o_*.22))
+        s += step
+wt_ = np.array(wt_); nz_ = np.cross(wt_[:, 1]-wt_[:, 0], wt_[:, 2]-wt_[:, 0])[:, 2]; wt_[nz_ < 0] = wt_[nz_ < 0][:, ::-1]; put("water", np.concatenate([drape(WATER, WZ, 0), wt_]))
+for ring in [r for p in (WATER.geoms if hasattr(WATER, "geoms") else [WATER]) for r in [p.exterior, *p.interiors]]:   # 水際の巨石
+    for s in np.arange(0, ring.length, 1.15):
+        q = np.array(ring.interpolate(s+rv.uniform(0, .8)).coords[0])+rv.normal(0, .55, 2)
+        if RL.distance(Point(q)) < 260 or AJ.distance(Point(q)) < 200: rocks2.append((q, rv.uniform(.22, .55)*(1.5 if rv.random() < .08 else 1), None))
+Q = np.array([r[0] for r in rocks2]); ZG, ZW = ground(Q[:, 0], Q[:, 1]), wz_(Q); inW = shapely.contains_xy(WATER, *Q.T); far_road = ~shapely.contains_xy(ROAD.buffer(.5), *Q.T)
+PR["rock"] = [r for r in PR["rock"] if rv.random() < .5]+[[round(float(q[0]), 2), round(float((zw if iw or dz is not None else zg)+(dz or 0)), 2), round(float(-q[1]), 2), round(float(sz), 2)] for (q, sz, dz), zg, zw, iw, ok in zip(rocks2, ZG, ZW, inW, far_road) if ok]
+# 流れの地図: RG=向き(長さで白波の強さ) B=岸からの符号付き距離(4段階/m)
+N_ = 2048; gx = CORE[0]+(np.arange(N_)+.5)/N_*1200; gz = -348+(np.arange(N_)+.5)/N_*1152; GX, GZ = np.meshgrid(gx, gz); XY = np.column_stack([GX.ravel(), -GZ.ravel()]); shapely.prepare(WATER); inw_ = shapely.contains_xy(WATER, *XY.T).reshape(N_, N_); px = 1200/N_
+sd = distance_transform_edt(~inw_)*px-distance_transform_edt(inw_)*px; near_ = (abs(sd) < 34).ravel(); dirv = np.zeros((N_*N_, 2)); dd, ii = KD.query(XY[near_]); dirv[near_] = TGA[ii]; foam = np.zeros(N_*N_)
+KP = cKDTree(XY[near_]); NI = np.flatnonzero(near_)
+for a, b, t, h in weirs:
+    m = (a+b)/2; W_ = np.hypot(*(b-a)); u = (b-a)/W_; k = NI[KP.query_ball_point(m, W_/2+22)]; r = XY[k]-m; s = r@t; v = abs(r@u); f = np.where(s > -.3, np.exp(-np.maximum(s, 0)/6.5), np.exp(s*2.5)*.8)*np.clip((W_/2+1-v)/1.5, 0, 1); foam[k] = np.maximum(foam[k], f)
+ln_ = .5+.5*foam; img = np.stack([128+dirv[:, 0]*ln_*127, 128-dirv[:, 1]*ln_*127, 128+np.clip(sd.ravel(), -31, 31)*4], 1).clip(0, 255).astype(np.uint8).reshape(N_, N_, 3); Image.fromarray(img).save(ROOT/"public/flow.png", optimize=True); log("river weirs", len(weirs), "rocks", len(PR["rock"]))

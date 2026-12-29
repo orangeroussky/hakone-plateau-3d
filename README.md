@@ -16,6 +16,11 @@
 - 店名が OpenStreetMap にない店には「おみやげ」「お食事処」など一般的な言葉の看板を付けています。
 - PLATEAU の形状のうち、駅ホームの屋根から地面へ落ちていた不正な面を除き、アーチ壁に置き換えました。滝通りの車道の真上に単独で建っていた1棟(約60㎡)は、データの誤りとみて除いています。
 
+## 車・橋・川・小物の造形について
+- 車、橋、自販機、室外機、マンホールなどの部品は、Blender の造形機能を Python から呼び出して作っています(`scripts/parts_*.py`)。近くでは細かい形、遠くでは簡略形に切り替わります。
+- あじさい橋(赤い高欄と擬宝珠)、旭橋(1933年、38.5mの鉄筋コンクリートのアーチ)、千歳橋(1930年、25.5m)は公開資料と写真を参考にしました。参考: [旭橋](https://tabi-mag.jp/kn0447) / [千歳橋](https://tabi-mag.jp/kn0448/) / [文化遺産オンライン](https://online.bunka.go.jp/heritages/detail/213617) / [土木学会](https://committees.jsce.or.jp/heritage/node/367)。寸法の細部は目視による近似です。
+- 湯本橋など、資料で確かめられなかった橋の高欄、川の段差や石の位置、窓枠・雨樋・側溝の細部は**想像による描き込み**です。のぼりと立て看板の文字は一般的な言葉です。
+
 ## 操作と画質
 
 - スマホ: 左スティックで移動、右スティックで視点(画面のスワイプでも視点を動かせます)
@@ -50,5 +55,6 @@ python scripts/prep_dem.py          # 地形TINの抽出
 python scripts/fetch_photo.py       # 航空写真
 python scripts/build_geometry.py    # 材質別ジオメトリ・経路・樹木
 blender -b --python scripts/blender_build.py   # GLB (Draco) 出力
+sh scripts/parts.sh                 # 車・橋・小物の部品 (Blender)
 node scripts/e2e.mjs http://localhost:5173/    # 操作テスト
 ```

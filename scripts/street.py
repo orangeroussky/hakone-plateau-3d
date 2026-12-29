@@ -34,7 +34,7 @@ def sidewalk(c, d, nn, sg, i0_, i1_, ok, kind):
     a, b = c+nn*(sg*i0_)[:, None], c+nn*(sg*i1_)[:, None]; m = (a+b)/2; sf = lambda q: gaussian_filter1d(surface(*q.T), 1.5); za = sf(a)+.17; zm = np.maximum(sf(m)+.15, za-.05); zb = np.maximum(sf(b)+.15, za-.05); L = np.arange(len(c))*1.; w_ = i1_-i0_
     uv = lambda x0, x1: (lambda k: [[[kind*2000+L[k]*2, x0(k)], [kind*2000+L[k]*2, x1(k)], [kind*2000+(L[k]+1)*2, x1(k+1)]], [[kind*2000+L[k]*2, x0(k)], [kind*2000+(L[k]+1)*2, x1(k+1)], [kind*2000+(L[k]+1)*2, x0(k+1)]]])
     ribbon(a, m, za, zm, ok, walk, walkuv, uv(lambda k: 0, lambda k: w_[k]/2)); ribbon(m, b, zm, zb, ok, walk, walkuv, uv(lambda k: w_[k]/2, lambda k: w_[k]))
-    a2 = a-nn*sg*.03; ribbon(a, a2, za, za-.32, ok, walk, walkuv, lambda k: np.full((2, 3, 2), [5000, 0.])); return a, b, za, zb
+    a2 = a-nn*sg*.03; ribbon(a, a2, za, za-.32, ok, walk, walkuv, lambda k: np.full((2, 3, 2), [5000, 0.])); g2 = a-nn*sg*.48; ribbon(a2, g2, surface(*a2.T)+.045, surface(*g2.T)+.04, ok, walk, walkuv, lambda k: [[[7000+L[k]*2, .9], [7000+L[k]*2, .1], [7002+L[k]*2, .1]], [[7000+L[k]*2, .9], [7002+L[k]*2, .1], [7002+L[k]*2, .9]]]); return a, b, za, zb
 # ---- 国道1号 ----
 TRL = [l for l in shapely.get_parts(linemerge(TR) if TR.geom_type != "LineString" else TR) if l.length > 25 and l.distance(RL) < 60]; SEC = []; hc = 3.1; poles = []; _T = unary_union(TRL); _off = [RL.interpolate(q) for q in np.arange(60, RL.length, 1)]; _tu = [p_ for p_, q_ in zip(_off[1:], _off[:-1]) if (p_.distance(_T) > 4) != (q_.distance(_T) > 4)]; TURN = unary_union(_tu).buffer(13) if _tu else Point(9e9, 9e9)
 for l in TRL:
@@ -124,20 +124,29 @@ for i in range(nb):              # 屋上の設備
         if h_ % 3 < 2: post(x, y, z_, z_+2.3, min(3.0, area[i]**.5*.3), 10); post(x+.3, y+.2, z_+2.3, z_+3.5, 1.3, 3)
         for u_ in range(h_ % 4): q = cen[i]+np.array([2.2+u_*1.1, -1.8]); foot[i].buffer(-.6).contains(Point(q)) and prop("ac", q, z_, 0)
 # ---- 車・小物 ----
+for (c, d, nn, ex, fd, on_) in SEC:      # 視線誘導標と消火栓標識
+    for k in range(10, len(c)-6):
+        if on_[k] and k % 97 == 40: q = c[k]+nn[k]*3.75; FOOT.distance(Point(q)) > .5 and RL.distance(Point(q)) > .5 and prop("hydrant", q, sz_(q)+.1, along(d[k])+np.pi/2)
+for u_ in np.linspace(0, 1, 9): q = np.array([20., 21.5])*(1-u_)+np.array([44., 37.5])*u_; DKB.contains(Point(q)) or prop("guide", q, sz_(q)+.03, 0)
+for q in ((-70., -61.), (-150., -97.)):
+    i_ = int(np.argmin([f.distance(Point(q)) for f in foot])); w_ = front.get(i_)
+    if w_: q = w_[1]+(w_[2]-w_[1])*.12+w_[3]*.35; prop("postbox", q, sz_(q)+.02, face_(w_[3]))
 cars = [((27, 27), 'plaza', 1), ((31, 23.5), 'plaza', 1), ((36, 21), 'plaza', 1), ((14, 13), 'plaza', 2)]; far_ = lambda p, m=2.3: RL.distance(Point(p)) > m and TOWER.distance(Point(p)) > 5.5
 for c, d, nn, ex, fd, on_ in SEC:
     for k in range(12, len(c)-8, 1):
         if on_[k] and k % 31 == 9:
             sg = 1 if (k//31) % 2 else -1; q = c[k]+nn[k]*sg*2.15
-            if far_(q, 1.9) and FOOT.distance(Point(q)) > 1.3: prop("car", q, sz_(q)+.02, along(d[k])+(np.pi if sg > 0 else 0), int(rs_.integers(0, 3)), int(rs_.integers(0, 7)))
-for (x, y), _, k in cars:
+            if far_(q, 1.9) and FOOT.distance(Point(q)) > 1.3: prop("car", q, sz_(q)+.02, along(d[k])+(np.pi if sg > 0 else 0), int(rs_.choice([4, 1, 2])), int(rs_.integers(0, 7)))
+for (x, y), _, k in [((27, 27), 0, 0), ((31, 23.5), 0, 5), ((36, 21), 0, 0), ((14, 13), 0, 4), ((47, 27), 0, 3), ((53.5, 33), 0, 3)]:
     q = np.array([x, y], float)
-    if TOWER.distance(Point(q)) > 5.5 and FOOT.distance(Point(q)) > 1.3 and not DKB.contains(Point(q)): prop("car", q, sz_(q)+.02, .75, 1, 1 if k == 1 else 0)
+    if TOWER.distance(Point(q)) > 5.5 and FOOT.distance(Point(q)) > 1.3 and not DKB.contains(Point(q)): prop("car", q, sz_(q)+.02, .75, k, 3)
 for (x, y) in [(-478, -404), (-440, -403), (-398, -392), (-372, -381), (-352, -262), (-347, -240), (-330, -300)]:
     q = np.array(shapely.ops.nearest_points(ROAD.buffer(-1.4), Point(x, y))[0].coords[0]); s_ = RL.project(Point(q)); t_ = np.array(RL.interpolate(s_+2).coords[0])-np.array(RL.interpolate(max(0, s_-2)).coords[0])
-    if far_(q, 2.0) and FOOT.distance(Point(q)) > 1.1: prop("car", q, sz_(q)+.02, along(t_), int(rs_.integers(0, 3)), int(rs_.integers(0, 7)))
+    if far_(q, 2.0) and FOOT.distance(Point(q)) > 1.1: prop("car", q, sz_(q)+.02, along(t_), int(rs_.choice([4, 1, 2])), int(rs_.integers(0, 7)))
 for p in ((-58, -44), (-59.5, -45.2), (-61, -46.4), (-62.5, -47.6), (18, 3), (19.5, 4.2)): q = np.array(p, float); FOOT.contains(Point(q)) or prop("cone", q, sz_(q)+.02, 0)
-for q in np.linspace(20, RL.length-20, 16):       # マンホール
+for q in np.linspace(12, RL.length-12, 34):       # マンホール
+    p = np.array(RL.interpolate(q).coords[0])+rs_.uniform(-1.6, 1.6, 2); dk.contains(Point(p)) or not ROAD.buffer(-.6).contains(Point(p)) or prop('manhole', p, sz_(p)+.028, 0)
+for q in ():
     p = np.array(RL.interpolate(q).coords[0])+rs_.uniform(-1.2, 1.2, 2); z_ = sz_(p)+.03; an = np.linspace(0, 2*np.pi, 13)
     if not dk.contains(Point(p)): paint.append(np.array([[[*p, z_], [p[0]+.33*np.cos(u), p[1]+.33*np.sin(u), z_], [p[0]+.33*np.cos(v_), p[1]+.33*np.sin(v_), z_]] for u, v_ in zip(an[:-1], an[1:])])); paintc.append(np.full((12, 3, 2), [.5, .5]))
 for x, y in ((-172, -88), (-268, -158), (-318, -215), (-345, -262), (-300, -312)): q = np.array(shapely.ops.nearest_points(ROAD.boundary, Point(x, y))[0].coords[0]); FOOT.distance(Point(q)) > .3 and prop("mirror", q, sz_(q), face_(np.array(RL.interpolate(RL.project(Point(q))).coords[0])-q))
@@ -168,4 +177,9 @@ for w_ in WP:
             q = p0+(p1-p0)*u_/Lw+n_*1.05
             if rs_.random() < .45 and not RDB.contains(Point(q)) and FOOT.distance(Point(q)) > .5 and not WATER.contains(Point(q)) and far_(q, 2.5): extra.append([q[0]*10, float(ground(*q)[0])*10, -q[1]*10, rs_.uniform(10, 22), rs_.uniform(40, 100), 62, 92, 40])
 np.concatenate([trees, np.array(extra).round().astype(np.int16)]).tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
-surface = _surf0; put("paint", np.concatenate(paint), np.concatenate(paintc)); put("walk", np.concatenate(walk), np.concatenate(walkuv)); json.dump(PR, open(ROOT/"public/props.json", "w")); log("props", {k: len(v) for k, v in PR.items()}, "shrubs", len(extra))
+surface = _surf0; put("paint", np.concatenate(paint), np.concatenate(paintc)); put("walk", np.concatenate(walk), np.concatenate(walkuv)); exec(open(ROOT/"scripts/windows.py", encoding="utf-8").read())
+exec(open(ROOT/"scripts/river.py", encoding="utf-8").read())
+PR["bridge"] = {}
+for k_, i_ in dict(bra=0, brb=1, brc=2, brd=3, bre=4, brf=5, brg=6, brh=7, bri=8, brj=9, brk=10, brl=17, brm=18, brn=24).items():
+    l_, _p, z_, L_, _k = DECKS[i_]; a_, b_ = np.array(l_.coords[0]), np.array(l_.coords[-1]); m_ = (a_+b_)/2; PR["bridge"][k_] = [round(float(q), 3) for q in (a_[0], z_[0]-Oz if False else z_[0], -a_[1], np.arctan2(*(b_-a_)[::-1]), m_[0], -m_[1])]
+json.dump(PR, open(ROOT/"public/props.json", "w")); log("props", {k: len(v) for k, v in PR.items()}, "shrubs", len(extra))

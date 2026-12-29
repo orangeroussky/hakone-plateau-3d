@@ -62,7 +62,25 @@ on = shapely.contains_xy(ROAD.difference(brl).buffer(.8), CX, CY).astype(float) 
 for sg_ in (1.6, 2.0): sw = gaussian_filter(on, sg_); sz = gaussian_filter(CZ*on, sg_)/np.maximum(sw, 1e-6); CZ = np.where(on > 0, CZ*.05+sz*.95, CZ)
 rd_, ri_ = distance_transform_edt(on < .5, return_indices=True); rd_ = rd_*CSTEP; rl_ = unary_union([LineString(g) for _, t, g, _ in W if t.get("railway") == "rail"]).buffer(2.5)
 cut = (CX > -14)&(CX < 185)&(CY > 0)&(CY < 135)&(rd_ < 24); CZ = np.where(cut, np.minimum(CZ, CZ[tuple(ri_)]+.12+np.maximum(0, rd_-17)*1.7), CZ)      # 駅前は線路際まで平ら
+# 道路の面が山側の斜面へ乗り上げないよう、車道の中心線の高さを基準に抑える
+_car = ("trunk", "secondary", "tertiary", "unclassified", "residential", "service"); _cl = np.zeros(CZ.shape, bool)
+for _, t, g, _ in W:
+    if t.get("highway") in _car and not t.get("bridge") and not t.get("tunnel"):
+        l_ = LineString(g); q_ = np.array([l_.interpolate(s_).coords[0] for s_ in np.arange(0, l_.length, .7)]); i_ = np.rint((q_[:, 0]-CORE[0])/CSTEP).astype(int); j_ = np.rint((q_[:, 1]-CORE[1])/CSTEP).astype(int); m_ = (i_ >= 0)&(j_ >= 0)&(i_ < len(cx))&(j_ < len(cy)); _cl[j_[m_], i_[m_]] = True
+_cl &= ~inw; dc_, ci_ = distance_transform_edt(~_cl, return_indices=True); dc_ = dc_*CSTEP; _cap = CZ[tuple(ci_)]+.03+np.maximum(0, dc_-7)*.3; _m = (shapely.contains_xy(ROAD.buffer(1.2), CX, CY)&(dc_ < 10)|shapely.contains_xy(ROAD.buffer(CSTEP*1.6), CX, CY)&(dc_ < 7.5))&(CZ > _cap)&(CZ < _cap+4.5)
+log("road cap cells", int((_m&(CZ > _cap+.3)).sum()), "max", round(float((CZ-_cap)[_m].max()), 2)); CZ = np.where(_m, _cap, CZ)
 CZ[inw] = np.minimum(CZ[inw], WZ[inw]-.55)
+# 車道橋のたもと: 川岸へ落ち込む路面を橋の高さに保つ
+_ends = []
+for _, t, g, _ in W:
+    if t.get("bridge") and t.get("highway") in ("trunk", "unclassified", "secondary", "service"):
+        for e_, f_ in ((g[0], g[1]), (g[-1], g[-2])):
+            if corebox.contains(Point(e_)) and not WATER.buffer(-1).contains(Point(e_)): u_ = e_+(e_-f_)/np.hypot(*(e_-f_))*2; _ends.append((e_, float(RegularGridInterpolator((cy, cx), CZ)([[u_[1], u_[0]]])[0])))
+def lift(Z):
+    Z = Z.copy()
+    for e_, z_ in _ends: r_ = np.hypot(CX-e_[0], CY-e_[1]); q_ = z_-.05-np.maximum(0, r_-9)*.25; Z = np.where((r_ < 22)&(q_ > Z)&(q_ < Z+4.5), q_, Z)
+    return Z
+CZ = np.where(shapely.contains_xy(ROAD.buffer(.8), CX, CY)&~shapely.contains_xy(WATER, CX, CY), lift(CZ), CZ)
 # 外縁を粗い格子へ線形補間し継ぎ目を消す
 k = OSTEP//CSTEP; ocore = LinearNDInterpolator
 def snap(edge):
@@ -107,7 +125,7 @@ def tess(rs):
     t = V[f]; c = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0])
     fl = (c@n) < 0; t[fl] = t[fl][:, ::-1]
     return t, n
-WP = []; ZB = []; wuv3 = []; rid = []; roofs, walls, wuv, wuv2, foot, bl = [], [], [], [], [], []; nl2 = 0
+WP = []; HS = []; ZB = []; wuv3 = []; rid = []; roofs, walls, wuv, wuv2, foot, bl = [], [], [], [], [], []; nl2 = 0
 for m in ("77", "78", "87", "88"):
     for _, e in etree.iterparse(str(DATA/f"gml/523960{m}_bldg_6697_op.gml"), tag=B+"Building"):
         R, S = [], []
@@ -126,7 +144,7 @@ for m in ("77", "78", "87", "88"):
         z0 = min([r[0][:, 2].min() for r in S+R]); eave = np.median([r[0][:, 2].max() for r in S])-z0 if S else 3
         fp = unary_union([Polygon(r[0][:, :2]).buffer(0) for r in R]); foot.append(fp); c = fp.centroid
         zg = float(ground(c.x, c.y)[0])
-        zb = float(np.clip(zg-.1, z0, max(z0, z0+eave-2.6))); ZB.append(zb)   # 1階の床の高さ(地面に埋まる分を除く)
+        zb = float(np.clip(zg-.1, z0, max(z0, z0+eave-2.6))); ZB.append(zb); HS.append(h)   # 1階の床の高さ(地面に埋まる分を除く)
         bl.append((c.x, c.y, z0, z0+eave, fp.area, zg))
         for r in R:
             t, n = tess(r)
@@ -187,23 +205,32 @@ for (kind, _), ls in chains.items():
         n = max(2, int(L/3)+1); s = np.linspace(0, L, n); c = np.array([l.interpolate(q).coords[0] for q in s]); z = np.interp(s, [0, L], ze)
         z = np.maximum(z, ground(c[:, 0], c[:, 1])+.06) if kind != "steps" else z
         hw = (5 if kind == "rail" else width[kind])/2; d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; nn = np.stack([-d[:, 1], d[:, 0]], 1)
-        a, b = c+nn*hw, c-nn*hw; v = lambda q, dz: np.column_stack([q, z+dz])
+        red = kind == "footway" and LineString(c).intersects(WATER) and np.hypot(*(c.mean(0)-np.array([60, -62]))) < 60; hw = 2.7 if red else hw
+        a, b = c+nn*hw, c-nn*hw; v = lambda q, dz: np.column_stack([q, z+dz]); made = LineString(c).length > 20 and kind not in ('steps', 'rail')
         def strip(p, q, o): 
             for i in range(n-1): o += [[p[i], q[i], q[i+1]], [p[i], q[i+1], p[i+1]]]
         if kind != "rail" and max(np.array(ze)-ground(np.array(ends)[:, 0], np.array(ends)[:, 1])) > 4: covered(c, a, b, z, n, kind); DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind)); continue
-        red = kind == "footway" and LineString(c).intersects(WATER) and np.hypot(*(c.mean(0)-np.array([60, -62]))) < 60; keep_side, side = side, ([] if red else side)
+        keep_side, side = side, ([] if red else side)
         th = .35 if kind in ("footway", "steps", "path", "pedestrian") else .9
-        strip(v(a, .07), v(b, .07), deck); strip(v(b, -th), v(a, -th), side); strip(v(a, -th), v(a, .07), side); strip(v(b, .07), v(b, -th), side)
-        if kind not in ("rail",):
+        strip(v(a, .07), v(b, .07), deck)
+        if not made: strip(v(b, -th), v(a, -th), side); strip(v(a, -th), v(a, .07), side); strip(v(b, .07), v(b, -th), side)
+        if kind not in ("rail",) and not made:
             pal_ = 8 if red else 0 if kind not in ("footway", "steps", "path", "pedestrian", "trunk", "motorway") else 3
             for q, sg in ((a, 1), (b, -1)): balustrade(q, q-nn*sg*.2, z, n, pal_)
         if False:
             for q, sg in ((a, 1), (b, -1)):       # 高欄
                 qi = q-nn*sg*.18; strip(v(q, 0), v(q, 1.05), side) if sg > 0 else strip(v(q, 1.05), v(q, 0), side)
                 strip(v(q, 1.05), v(qi, 1.05), side) if sg > 0 else strip(v(qi, 1.05), v(q, 1.05), side); strip(v(qi, 1.05), v(qi, 0), side) if sg > 0 else strip(v(qi, 0), v(qi, 1.05), side)
-        if red: DT.append(np.array(side)); DU.append(np.full((len(side), 3, 2), [(8+.5)/32, 0])); side = keep_side; log('red bridge', c.mean(0).round())
+        if red: side = keep_side; log('ajisai bridge', c.mean(0).round())
+        if False: DT.append(np.array(side)); DU.append(np.full((len(side), 3, 2), [(8+.5)/32, 0])); side = keep_side; log('red bridge', c.mean(0).round())
         DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind))
 put("bridge_deck", deck); put("bridge_side", side); log("bridges", len(DECKS))
+def deck_info():
+    o = []
+    for l, pg, ze, L, kind in DECKS:
+        t = np.linspace(0, L, 25); c = np.array([l.interpolate(q).coords[0] for q in t]); o.append(dict(kind=kind, L=round(L, 2), hw=round(pg.area/L/2, 2), z=[round(float(q), 2) for q in ze], c=c.round(2).tolist(), ge=[round(float(ground(*(l.coords[0]+e_*3.2))[0]), 2) for e_ in [(np.array(l.coords[0])-np.array(l.coords[1]))/np.hypot(*(np.array(l.coords[0])-np.array(l.coords[1])))]]+[round(float(ground(*(l.coords[-1]+e_*3.2))[0]), 2) for e_ in [(np.array(l.coords[-1])-np.array(l.coords[-2]))/np.hypot(*(np.array(l.coords[-1])-np.array(l.coords[-2])))]], g=ground(c[:, 0], c[:, 1]).round(2).tolist(), w=[bool(WATER.contains(Point(q))) for q in c]))
+    return o
+json.dump(deck_info(), open(ROOT/"data/decks.json", "w"))
 def surface(x, y):
     z = ground(x, y); x, y = np.ravel(x), np.ravel(y)
     for l, pg, ze, L, kind in DECKS:
@@ -232,7 +259,14 @@ def drape(geom, zgrid, off):
     return np.concatenate([t, (z+off)[..., None]], -1)
 dk = unary_union([d[1] for d in DECKS if d[4] not in ("steps",) and max(d[2]) < 1e9]); over = WATER.buffer(4)
 ROADG = ROAD.difference(dk.intersection(over)).difference(WATER).difference(unary_union([d[1] for d in DECKS if d[4] == "rail"]))
-put("road", drape(ROADG, CZ, .05))
+RZ = lift(CZ)
+_rf = [drape(ROADG, RZ, .05)]
+for l, pg, ze, L, kind in DECKS:      # 橋のたもとの、道路と橋面のすき間を橋の高さで埋める
+    if kind in ("trunk", "unclassified", "secondary", "service"):
+        for e_, z_ in ((l.coords[0], ze[0]), (l.coords[-1], ze[1])):
+            q_ = ROAD.intersection(Point(e_).buffer(13)).difference(ROADG).difference(unary_union([d[1] for d in DECKS if d[4] != "rail"]))
+            if q_.area > .5: _rf.append(drape(q_.buffer(.05), RZ, .055))
+put("road", np.concatenate(_rf))
 rail = unary_union([LineString(g) for _, t, g, _ in W if t.get("railway") == "rail" and not t.get("bridge") and not t.get("tunnel")]).intersection(corebox)
 put("rail_bed", drape(rail.buffer(1.7).difference(WATER), CZ, .10)); rb = rail.buffer(.60).difference(rail.buffer(.50)); put("rail", drape(rb.difference(WATER), CZ, .24))
 put("water", drape(WATER, WZ, 0))

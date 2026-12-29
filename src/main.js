@@ -7,6 +7,8 @@ import { buildMaterials } from './materials.js';
 import { Atmosphere } from './sky.js';
 import { Trees, Lamps, makeGoal, makeSigns } from './scatter.js';
 import { makeProps } from './props.js';
+import { loadParts } from './parts.js';
+import { makeWindows } from './windows.js';
 import { Controls } from './controls.js';
 import { HQ, switchQuality } from './quality.js';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree; THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -17,14 +19,15 @@ async function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const prMax = HQ ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.75), prMin = HQ ? .7 : .85; let pr = prMax, post = null, extra = null; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, .15, 12000); U.uNoise.value = makeNoise();
   const draco = new DRACOLoader(), loader = new GLTFLoader().setDRACOLoader(draco), get = async (f, k) => { const r = await fetch(BASE + f); if (!r.ok) throw new Error(`${f} (${r.status})`); return r[k](); };
-  const [gltf, loc, sc, tb, fac, sg, pd] = await Promise.all([loader.loadAsync(BASE + 'hakone_yumoto.glb', e => { if (e.total) $('#bar').value = e.loaded / e.total * .85; }), get('locations.json', 'json'), get('scatter.json', 'json'), get('trees.bin', 'arrayBuffer'), get('facades.json', 'json'), get('signs.json', 'json'), get('props.json', 'json')]);
+  const [gltf, loc, sc, tb, fac, sg, pd, parts] = await Promise.all([loader.loadAsync(BASE + 'hakone_yumoto.glb', e => { if (e.total) $('#bar').value = e.loaded / e.total * .85; }), get('locations.json', 'json'), get('scatter.json', 'json'), get('trees.bin', 'arrayBuffer'), get('facades.json', 'json'), get('signs.json', 'json'), get('props.json', 'json'), loadParts()]);
   U.uGoal.value.fromArray(loc.goal.building);
   { const d = new Float32Array(64 * 64 * 4); fac.forEach((q, i) => d.set([...q.slice(1, 4).map(v => v ** 1.35), q[0], ...q.slice(4, 7).map(v => v ** 1.2), q[7]], i * 8)); const t = new THREE.DataTexture(d, 64, 64, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; U.uFac.value = t; }
+  { const t = await new THREE.TextureLoader().loadAsync(BASE + 'flow.png'); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; U.uFlow.value = t; }
   const src = {}, mesh = {}; gltf.scene.traverse(o => { if (o.isMesh) { src[o.material.name] = o.material; mesh[o.material.name] = o; } }); const M = buildMaterials(src);
   for (const [n, o] of Object.entries(mesh)) { if (!M[n]) throw new Error('材質がありません: ' + n); o.material = M[n]; o.receiveShadow = true; o.castShadow = !['road_asphalt', 'water', 'rail_steel', 'rail_ballast', 'bridge_deck', 'glass_rail', 'road_paint', 'sidewalk'].includes(n); }
   scene.add(gltf.scene); gltf.scene.updateMatrixWorld(true); const wall = mesh.wall_window_emissive, ground = ['terrain_core', 'terrain_outer', 'road_asphalt', 'bridge_deck', 'sidewalk'].map(n => mesh[n]); [...ground, wall].forEach(m => m.geometry.computeBoundsTree());
   $('#bar').value = .92;
-  const atm = new Atmosphere(renderer, scene), trees = new Trees(scene, tb), lamps = new Lamps(scene, sc, loc.goal.building), props = makeProps(scene, pd), goal = (makeSigns(scene, sg), makeGoal(scene, loc)), ctl = new Controls(cam, canvas, ground, wall, loc.route);
+  const atm = new Atmosphere(renderer, scene), trees = new Trees(scene, tb), lamps = new Lamps(scene, sc, loc.goal.building), props = makeProps(scene, pd, parts), wins = await makeWindows(scene), goal = (makeSigns(scene, sg), makeGoal(scene, loc)), ctl = new Controls(cam, canvas, ground, wall, loc.route);
 
   const label = t => t < 4.5 ? '深夜' : t < 6 ? '夜明け' : t < 10.5 ? '朝' : t < 14 ? '昼' : t < 16 ? '午後' : t < 18.25 ? '夕方' : t < 23.5 ? '夜' : '深夜';
   const slider = $('#time'), pres = [...document.querySelectorAll('#presets button')]; let tNow = 15.5, tTo = null;
@@ -33,15 +36,16 @@ async function start() {
   const mode = $('#mode'), setMode = m => { ctl.setMode(m); mode.textContent = m === 'fly' ? '飛行モード' : '散歩モード'; $('#lift').hidden = m !== 'fly'; }; mode.addEventListener('click', () => setMode(ctl.mode === 'fly' ? 'walk' : 'fly'));
   const goStart = () => ctl.place(loc.start.position, loc.start.heading, .02), goGoal = () => { const b = loc.goal.face || loc.goal.building, p = loc.goal.view || loc.goal.position; ctl.place(p, Math.atan2(p[0] - b[0], p[2] - b[2]), .2); };
   const warp = f => { $('#fade').style.opacity = 1; setTimeout(() => { setMode('walk'); f(); $('#fade').style.opacity = 0; }, 300); }; $('#toStart').addEventListener('click', () => warp(goStart)); $('#toGoal').addEventListener('click', () => warp(goGoal));
-  { const b = $('#quality'); b.textContent = HQ ? '画質: 高画質' : '画質: 軽量'; b.title = '押すと切り替えて読み込み直します'; b.addEventListener('click', switchQuality); } if (HQ) { const { Post } = await import('./post.js'); post = new Post(renderer, scene, cam, U.uNight); extra = (await import('./extra.js')).makeExtra(scene, ctl, mesh, loc.route); }
+  { const b = $('#quality'); b.innerHTML = `画質: ${HQ ? '高画質' : '軽量'}<small id="stat"></small>`; b.title = '押すと切り替えて読み込み直します'; b.addEventListener('click', switchQuality); } if (HQ) { const { Post } = await import('./post.js'); post = new Post(renderer, scene, cam, U.uNight); extra = (await import('./extra.js')).makeExtra(scene, ctl, mesh, loc.route); }
   goStart(); const t0 = Q.has('t') ? +Q.get('t') : 15.5; slider.value = t0; setTime(t0);
   const resize = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 72 : 60; cam.updateProjectionMatrix(); const b = renderer.getDrawingBufferSize(new THREE.Vector2()); lamps.gm.uniforms.h.value = b.y / (2 * Math.tan(cam.fov * Math.PI / 360)); atm.starMat.uniforms.px.value = pr; post?.setSize(b.x, b.y); }; addEventListener('resize', resize); resize();
 
-  const fwd = new THREE.Vector3(), foc = new THREE.Vector3(); let last = performance.now(), acc = 0, fr = 0, hud = 0, frames = 0;
+  const fwd = new THREE.Vector3(), foc = new THREE.Vector3(); let st0 = performance.now(), sf = 0, last = performance.now(), acc = 0, fr = 0, hud = 0, frames = 0;
   const frame = now => {
     const raw = (now - last) / 1000, dt = Math.min(raw, .05); last = now; U.uTime.value += dt; if (tTo !== null) { const d = tTo - tNow, s = Math.sign(d) * Math.min(Math.abs(d), Math.max(.4, Math.abs(d) * 2.2) * dt); const t = Math.abs(d) < .01 ? tTo : tNow + s; if (t === tTo) tTo = null; slider.value = t; setTime(t); }
     ctl.update(dt); const p = cam.position, alt = Math.max(0, p.y - ctl.groundY); cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); const half = Math.min(650, 95 + alt * 2.4); foc.copy(p).addScaledVector(fwd, half * .62); foc.y = ctl.groundY;
-    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); props.update(p); extra?.update(p); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
+    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); props.update(p); wins.update(p); extra?.update(p); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
+    if (now - st0 > 1500) { $('#stat').textContent = `${canvas.width}×${canvas.height}・${Math.round((frames - sf) * 1000 / (now - st0))}fps`; st0 = now; sf = frames; }
     if (now - hud > 200) { hud = now; const g = loc.goal.position, d = Math.hypot(p.x - g[0], p.z - g[2]); $('#dist').textContent = d < 12 ? '到着' : Math.round(d) + ' m'; }
     if (post) { goal.label.material.color.setScalar(1.7 / renderer.toneMappingExposure); post.render(); } else renderer.render(scene, cam); frames++;
     if (raw < .25) { acc += raw; fr++; } if (fr >= (HQ ? 45 : 90)) { const f = acc / fr; acc = fr = 0; if (post && post.ao && pr <= prMin && f > 1 / 24 && !Q.has('fixed')) post.ao = false; const n = f > 1 / 38 ? Math.max(prMin, pr - .2) : f < 1 / 57 ? Math.min(prMax, pr + .1) : pr; if (Math.abs(n - pr) > .01 && !Q.has('fixed')) { pr = n; resize(); } }
