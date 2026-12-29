@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { patch } from './shared.js';
+import { HQ } from './quality.js';
 const std = o => new THREE.MeshStandardMaterial({ envMapIntensity: 1, ...o });
 const bump = (scale, amt) => `{vec4 q=nz(vWP.xz*${scale});vec2 g=(q.ba-.5)*${amt};normal=normalize(normal+(viewMatrix*vec4(-g.x,0.,-g.y,0.)).xyz);}`;
 
 export function buildMaterials(src) {
-  const map = n => { const t = src[n]?.map; if (t) t.anisotropy = 8; return t; };
+  const map = n => { const t = src[n]?.map; if (t) t.anisotropy = HQ ? 16 : 8; return t; };
   const M = {};
   const ground = key => patch(std({ map: map(key), roughness: .96 }), key, {
     color: `vec3 pc=diffuseColor.rgb*1.55;float gr=smoothstep(.0,.035,pc.g-max(pc.r,pc.b)*1.02);float near=exp(-length(vWP-cameraPosition)*.02);
@@ -15,7 +16,7 @@ export function buildMaterials(src) {
     normal: bump('.35', '1.1*exp(-length(vWP-cameraPosition)*.012)'), emis: 'totalEmissiveRadiance+=(diffuseColor.rgb+.015)*lampGlow(0.)*1.7;'
   });
   M.terrain_core = ground('terrain_core'); M.terrain_outer = ground('terrain_outer');
-  M.road_asphalt = patch(std({ color: 0xffffff, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'road', {
+  M.road_asphalt = patch(std({ color: 0xffffff, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'road', { bump: '.8',
     color: `vec4 a=nz(vWP.xz*.018),b=nz(vWP.xz*.9),c=nz(vWP.xz*3.1);float nr=exp(-length(vWP-cameraPosition)*.05);
       vec3 as=mix(vec3(.066,.066,.068),vec3(.094,.093,.09),a.r);as*=mix(1.,.72+.56*c.g,nr)*(.93+.14*h21(floor(vWP.xz*90.))*nr);
       float crack=smoothstep(.012,.0,abs(nz(vWP.xz*.021).g-.5))*.22*nr;float patchy=smoothstep(.58,.62,nz(vWP.xz*.011+.3).r);as=mix(as,as*.8,patchy)*(1.-crack);diffuseColor.rgb=as;`,
@@ -23,7 +24,7 @@ export function buildMaterials(src) {
     emis: 'totalEmissiveRadiance+=(diffuseColor.rgb+.02)*lampGlow(0.)*2.6;'
   });
   M.road_paint = patch(std({ roughness: .75, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 'paint', { vPars: 'varying vec2 vD;', vert: 'vD=uv;', pars: 'varying vec2 vD;', color: `float wr=nz(vWP.xz*.8).g*.6+nz(vWP.xz*.09).r*.4;if(vD.x>.3&&vD.x<.7)diffuseColor.rgb=vec3(.07,.068,.064)*(.6+.8*step(.5,fract(vWP.x*9.))*step(.5,fract(vWP.z*9.)));else{if(wr<.27)discard;diffuseColor.rgb=mix(vec3(.62,.62,.59),vec3(.66,.28,.03),step(.7,vD.x))*(.62+.5*wr);}`, emis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampGlow(0.)*1.5;' });
-  M.sidewalk = patch(std({ roughness: .86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 'walk', { vPars: 'varying vec2 vD;', vert: 'vD=uv;', pars: 'varying vec2 vD;', color: `float U0=vD.x,v=1.-vD.y,nr=exp(-length(vWP-cameraPosition)*.05);vec4 a=nz(vWP.xz*.4),b=nz(vWP.xz*2.6);vec3 k;
+  M.sidewalk = patch(std({ roughness: .86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 'walk', { bump: '1.6', vPars: 'varying vec2 vD;', vert: 'vD=uv;', pars: 'varying vec2 vD;', color: `float U0=vD.x,v=1.-vD.y,nr=exp(-length(vWP-cameraPosition)*.05);vec4 a=nz(vWP.xz*.4),b=nz(vWP.xz*2.6);vec3 k;
       if(U0>4000.){k=vec3(.29,.285,.27)*(.75+.4*a.g);}else{bool riv=U0>1000.;float u=mod(U0,2000.)*.5;vec2 s=riv?vec2(u/.6,v/.3):vec2(u/.3,v/.3);if(riv)s.x+=mod(floor(s.y),2.)*.5;vec2 c=floor(s),w=abs(fract(s)-.5);vec2 px=fwidth(s);float j=smoothstep(.5,.5-max(.035,px.x),w.x)*smoothstep(.5,.5-max(.035,px.y),w.y);float r=h21(c);
       k=riv?mix(vec3(.20,.195,.185),vec3(.30,.285,.265),r):mix(vec3(.36,.27,.185),vec3(.46,.37,.27),r*.8+.2*step(.5,fract((c.x+c.y)*.25)));if(!riv&&v<.42&&v>.12)k=mix(k,vec3(.55,.38,.06),.0);k*=mix(.8,mix(.5,1.,j),nr)*(.8+.3*a.g)*(.9+.2*b.g);if(v<.14)k=vec3(.33,.325,.31)*(.8+.3*a.g)*(1.-.4*step(fract(u/2.),.02));}diffuseColor.rgb=k;`, rough: 'roughnessFactor=.62+.3*a.r;', emis: 'totalEmissiveRadiance+=(diffuseColor.rgb+.01)*lampGlow(0.)*2.2;' });
   M.bridge_deck = M.road_asphalt.clone(); patch(M.bridge_deck, 'road2', { color: 'vec4 a=nz(vWP.xz*.05),b=nz(vWP.xz*2.);diffuseColor.rgb=mix(vec3(.075),vec3(.13,.128,.122),a.r)*(.75+.5*b.g);', emis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampGlow(0.)*4.;' });
@@ -38,7 +39,7 @@ export function buildMaterials(src) {
   M.roof_core = roof('roof_core'); M.roof_outer = roof('roof_outer');
   M.roof_plain = roof('roof_plain'); M.roof_plain.map = null; M.roof_plain.color.set(0x55585c);
   // 外壁: 建物ごとの対応表(facades.json)を参照し、実物の写真から読み取った造りを描き分ける
-  M.wall_window_emissive = patch(std({ roughness: .84, side: THREE.DoubleSide }), 'wall2', {
+  M.wall_window_emissive = patch(std({ roughness: .84, side: THREE.DoubleSide }), 'wall2', { bump: '1.-gWin',
     vPars: 'attribute vec2 uv1;attribute vec2 uv2;varying vec2 vW;varying vec4 vH;', vert: 'vW=vec2(uv.x,1.-uv.y);vH=vec4(uv1.x,(1.-uv1.y)*60.,uv2.x*2048.,(1.-uv2.y)*100.);',
     pars: `varying vec2 vW;varying vec4 vH;uniform highp sampler2D uFac;float gWin,gLit,gGloss;vec3 gWarm;
       float box(vec2 f,vec4 r,vec2 a){vec2 s=smoothstep(r.xy-a,r.xy+a,f)*(1.-smoothstep(r.zw-a,r.zw+a,f));return s.x*s.y;}
@@ -83,7 +84,7 @@ export function buildMaterials(src) {
       float stain=smoothstep(.52,.85,nz(vec2(vW.x*.42+h,vW.y*.025)).r)*smoothstep(.0,.5,vW.y/ev);
       pal*=(.84+.26*n.r)*mix(1.,.9+.2*n2.g,nr)*(1.-.24*exp(-max(vW.y,0.)*1.1));if(S!=2&&S!=3&&S!=5&&S!=9)pal*=1.-.24*stain;
       pal*=1.-.16*(1.-smoothstep(.0,.02+aa.y,f.y))*step(.5,id.y)*(1.-far)*(S==0||S==10?1.:0.);
-      vec3 jc=pal*(pf.y>rc.w?.28:pf.y<rc.y?.95:.5);diffuseColor.rgb=mix(mix(pal,fr,frm*.92),glass,win);diffuseColor.rgb=mix(diffuseColor.rgb,jc,jam);win*=1.-jam;gWin=win*(1.-cur*.6);gGloss=S==5||S==6?.55:.86;
+      vec3 jc=pal*(pf.y>rc.w?.28:pf.y<rc.y?.95:.5);diffuseColor.rgb=mix(mix(pal,fr,frm*.92),glass,win);diffuseColor.rgb=mix(diffuseColor.rgb,jc,jam);win*=1.-jam;gWin=win*(1.-cur*.6);${HQ ? 'if(win<.5){float dg=exp(-length(vWP-cameraPosition)*.07);diffuseColor.rgb*=1.+((nz(vW*1.9+h).g-.5)*.32+(h21(floor(vW*160.))-.5)*.1)*dg;}' : ''}gGloss=S==5||S==6?.55:.86;
       float ratio=S==2?.93:(shopf?min(1.,uLit*1.7):S==1?min(1.,uLit*1.15):S==10?uLit*.8:uLit);float on=mix(step(r2,ratio)*smoothstep(r1*.75,r1*.75+.2,uNight),ratio*uNight,far);
       gLit=on*win;vec3 wc=S==2?vec3(1.,.60,.17):mix(vec3(1.,.42,.12),vec3(1.,.66,.33),fract(r2*7.3));gWarm=wc*(.55+.7*fract(r1*5.1))*(S==2?1.05:1.)*(cur>.5?.75:1.)*(shopf?1.7:1.)*(.8+.35*py);
       if(S==9)gWarm=vec3(1.,.75,.45)*.6;if(S==9)gLit=arch*uNight*(.35+.65*step(2.2,vW.y)*step(vW.y,2.95));if(S==2){gWarm+=0.;}`,
@@ -91,7 +92,7 @@ export function buildMaterials(src) {
     emis: 'totalEmissiveRadiance+=(shopf?gWarm*glass*3.2:gWarm)*gLit*.85+diffuseColor.rgb*lampGlow(vW.y)*1.15;if(S==2)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.55,.2)*uNight*.5*(1.-gWin);if(S==3)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.6,.28)*uNight*.55*smoothstep(ev*.35,ev,vW.y)*(1.-gWin);if(shopf)totalEmissiveRadiance+=glass*gWin*.55*(1.-uNight);'
   });
   // 手すり・ひさし・歩道橋など立体部材 (uv.x=色番号)
-  M.detail_parts = patch(std({ roughness: .7, side: THREE.DoubleSide }), 'detail', {
+  M.detail_parts = patch(std({ roughness: .7, side: THREE.DoubleSide }), 'detail', { bump: '1.',
     vPars: 'varying vec2 vD;', vert: 'vD=uv;', pars: 'varying vec2 vD;int pI;float ln2(float x){return 1.-smoothstep(.03,.07,abs(fract(x-.5)-.5));}',
     color: `pI=int(vD.x*32.);float du0=vWP.x*.71+vWP.z*.71;vec3 C[17]=vec3[17](vec3(.60,.53,.40),vec3(.022,.021,.02),vec3(.27,.15,.075),vec3(.62,.61,.58),vec3(.085,.06,.045),vec3(.07,.10,.11),vec3(.045,.13,.30),vec3(.012,.15,.10),vec3(.40,.035,.03),vec3(.075,.06,.052),vec3(.36,.35,.33),vec3(.55,.20,.05),vec3(.6,.5,.36),vec3(.20,.205,.21),vec3(.52,.42,.29),vec3(.10,.095,.085),vec3(.8,.7,.5));
       vec3 dc=pI==20?vec3(.085,.06,.045)*(.6+.8*step(.12,fract(vWP.y*7.))*nz(vec2(du0*.3,vWP.y*2.)).g*1.3):pI==21?vec3(.018,.024,.027):pI==19?vec3(.15,.05,.034)*(.75+.4*step(.15,fract(du0*3.4))):pI==18?vec3(.055,.036,.024)*(.35+1.5*step(.45,fract((vWP.x*.72+vWP.z*.69)*5.))):pow(C[clamp(pI,0,16)],vec3(1.25));float du=vWP.x*.71+vWP.z*.71,dn=exp(-length(vWP-cameraPosition)*.03);vec4 a=nz(vec2(vWP.x+vWP.y*.6,vWP.z+vWP.y*.6)*.35);dc*=.78+.44*a.g;

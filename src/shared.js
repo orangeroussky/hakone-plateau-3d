@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HQ } from './quality.js';
 export const BASE = import.meta.env.BASE_URL;
 export const CORE = { x0: -852, z0: -348, w: 1200, h: 1152 }; // 地形コア範囲 (x東, z南)
 // 全材質で共有するuniform。時間帯の変化はここを書き換えるだけで反映される
@@ -25,6 +26,7 @@ export function patch(mat, key, c = {}) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${c.color || ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${c.rough || ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${c.normal || ''}`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>').replace('#include <lights_physical_fragment>', `${HQ && c.bump ? `{float bh=dot(diffuseColor.rgb,vec3(.3,.59,.11)),bk=(${c.bump})*exp(-length(vWP-cameraPosition)*.05);vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec2 bg=clamp(vec2(dFdx(bh),dFdy(bh)),-.12,.12)*bk*.05;normal=normalize(abs(dt)*normal-sign(dt)*(bg.x*r1+bg.y*r2));}` : ''}\n#include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined(USE_ENVMAP)&&defined(STANDARD)\n{float l=dot(irradiance,vec3(.3,.59,.11));irradiance=mix(irradiance,mix(vec3(l),irradiance,.4)*vec3(1.04,1.,.93),1.-uNight);}\n#endif`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=${c.spec || '.8'};`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${c.emis || ''}`)
@@ -44,5 +46,5 @@ export function makeNoise(n = 256) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let p = 0, q = 0, w = .5; for (let k = 0; k < 4; k++) { p += a[k](x, y) * w; q += b[k](x, y) * w; w *= .55; } L[y * n + x] = p; H[y * n + x] = q; }
   const d = new Uint8Array(n * n * 4), c = v => Math.max(0, Math.min(255, v * 255));
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, r = y * n + (x + 1) % n, u = ((y + 1) % n) * n + x; d[i * 4] = c((L[i] - .5) * 1.6 + .5); d[i * 4 + 1] = c((H[i] - .5) * 1.6 + .5); d[i * 4 + 2] = c((L[r] - L[i] + H[r] - H[i]) * 1.4 + .5); d[i * 4 + 3] = c((L[u] - L[i] + H[u] - H[i]) * 1.4 + .5); }
-  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = HQ ? 16 : 4; t.needsUpdate = true; return t;
 }

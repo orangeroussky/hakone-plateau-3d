@@ -3,7 +3,11 @@ from scipy.ndimage import gaussian_filter1d, median_filter
 RDB = ROAD.buffer(.2); DKB = dk.buffer(.3); WB = WATER.boundary; [shapely.prepare(g_) for g_ in (ROAD, RDB, DKB, WATER, FOOT, dk, WB)]; PR = {}; paint, paintc, walk, walkuv = [], [], [], []; rs_ = np.random.default_rng(21); RL = R
 _surf0 = surface
 def surface(x, y):      # 頭上の歩道橋は無視し、川の橋だけ考慮
-    z, g_ = _surf0(x, y), ground(x, y); return np.where(z > g_+3, g_, z)
+    global DECKS
+    _dk, DECKS = DECKS, [q for q in DECKS if q[4] not in ('steps', 'footway', 'pedestrian')]
+    try: z, g_ = _surf0(x, y), ground(x, y)
+    finally: DECKS = _dk
+    return np.where(z > g_+3, g_, z)
 def prop(k, p, z, th, *a): PR.setdefault(k, []).append([*v3(p[0], p[1], z), round(float(th), 3), *a])
 face_ = lambda n: float(np.arctan2(n[0], -n[1])); along = lambda d: float(np.arctan2(d[1], d[0])); sz_ = lambda p: float(surface(np.array([p[0]]), np.array([p[1]]))[0])
 def section(l, sm=4):

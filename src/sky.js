@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { U } from './shared.js';
+import { HQ } from './quality.js';
 const D = Math.PI / 180, LAT = 35.23 * D, DEC = -3.1 * D; // 10月1日ごろの太陽
 const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 /** 箱根での太陽方向。日本標準時→地方視太陽時は +26分 (経度差16分 + 均時差10分) */
@@ -23,7 +24,7 @@ export class Atmosphere {
     this.envScene = new THREE.Scene(); const s2 = new THREE.Mesh(sky.geometry, sky.material); s2.scale.setScalar(9000); s2.frustumCulled = false; const d2 = new THREE.Mesh(dome.geometry, this.nightMat); d2.renderOrder = 1;
     this.gnd = new THREE.Mesh(new THREE.CircleGeometry(3000, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); this.gnd.position.y = -30; this.veil = new THREE.Mesh(dome.geometry, new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: .5, depthWrite: false })); this.veil.renderOrder = 2; sky.material = vis; this.envScene.add(s2, d2, this.gnd, this.veil);
     this.pm = new THREE.PMREMGenerator(renderer); this.probe = new THREE.WebGLRenderTarget(8, 4, { type: THREE.HalfFloatType, depthBuffer: false }); this.pc = new THREE.PerspectiveCamera(9, 2, 1, 20000); this.buf = [new Uint16Array(128), new Uint16Array(128)]; this.fc = new THREE.Color(); this.fs = new THREE.Color();
-    this.light = new THREE.DirectionalLight(0xffffff, 3); const sh = this.light.shadow; this.light.castShadow = true; sh.mapSize.set(2048, 2048); sh.radius = 2.6; sh.autoUpdate = false; sh.bias = -.0004; scene.add(this.light, this.light.target); this.focus = new THREE.Vector3(1e9, 0, 0); this.half = 0; this.set(15.5);
+    this.light = new THREE.DirectionalLight(0xffffff, 3); const sh = this.light.shadow; this.light.castShadow = true; sh.mapSize.setScalar(HQ ? 4096 : 2048); sh.radius = 2.6; sh.autoUpdate = false; sh.bias = -.0004; scene.add(this.light, this.light.target); this.focus = new THREE.Vector3(1e9, 0, 0); this.half = 0; this.set(15.5);
   }
   makeStars() {
     const n = 3200, p = new Float32Array(n * 3), a = new Float32Array(n * 2), c = new Float32Array(n * 3); let s = 9; const R = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -53,10 +54,10 @@ export class Atmosphere {
   }
   update(now, cam, focus, half) {
     for (const o of [this.sky, this.dome, this.stars]) o.position.copy(cam.position); this.u.time.value = U.uTime.value;
-    if (this.dirty && now - this.last > 110) { this.dirty = false; this.last = now; this.probeSky(); const old = this.env; this.env = this.pm.fromScene(this.envScene, 0, 1, 20000, { size: 128 }); this.scene.environment = this.env.texture; old?.dispose(); this.u.showSunDisc.value = 1; }
+    if (this.dirty && now - this.last > 110) { this.dirty = false; this.last = now; this.probeSky(); const old = this.env; this.env = this.pm.fromScene(this.envScene, 0, 1, 20000, { size: HQ ? 256 : 128 }); this.scene.environment = this.env.texture; old?.dispose(); this.u.showSunDisc.value = 1; }
     const L = this.light, sh = L.shadow;
     if (Math.abs(half - this.half) > this.half * .12 + 1) { this.half = half; const c = sh.camera; c.left = c.bottom = -half; c.right = c.top = half; c.near = 10; c.far = 4600; c.updateProjectionMatrix(); sh.normalBias = half * .0022; sh.needsUpdate = true; this.focus.x = 1e9; }
     if (focus.distanceTo(this.focus) > half * .07) { this.focus.copy(focus); sh.needsUpdate = true; }
-    if (sh.needsUpdate) { const d = this.lightDir, x = new THREE.Vector3(0, 1, 0).cross(d).normalize(), y = d.clone().cross(x), tx = 2 * this.half / 2048, f = this.focus, a = Math.round(f.dot(x) / tx) * tx, b = Math.round(f.dot(y) / tx) * tx; L.target.position.copy(x).multiplyScalar(a).addScaledVector(y, b).addScaledVector(d, f.dot(d)); L.position.copy(L.target.position).addScaledVector(d, 2300); }
+    if (sh.needsUpdate) { const d = this.lightDir, x = new THREE.Vector3(0, 1, 0).cross(d).normalize(), y = d.clone().cross(x), tx = 2 * this.half / sh.mapSize.x, f = this.focus, a = Math.round(f.dot(x) / tx) * tx, b = Math.round(f.dot(y) / tx) * tx; L.target.position.copy(x).multiplyScalar(a).addScaledVector(y, b).addScaledVector(d, f.dot(d)); L.position.copy(L.target.position).addScaledVector(d, 2300); }
   }
 }

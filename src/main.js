@@ -8,13 +8,14 @@ import { Atmosphere } from './sky.js';
 import { Trees, Lamps, makeGoal, makeSigns } from './scatter.js';
 import { makeProps } from './props.js';
 import { Controls } from './controls.js';
+import { HQ, switchQuality } from './quality.js';
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree; THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search);
 
 async function start() {
-  const canvas = $('#view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const canvas = $('#view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: !HQ, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  let pr = Math.min(devicePixelRatio, 1.75); const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, .15, 12000); U.uNoise.value = makeNoise();
+  const prMax = HQ ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.75), prMin = HQ ? .7 : .85; let pr = prMax, post = null, extra = null; const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, .15, 12000); U.uNoise.value = makeNoise();
   const draco = new DRACOLoader(), loader = new GLTFLoader().setDRACOLoader(draco), get = async (f, k) => { const r = await fetch(BASE + f); if (!r.ok) throw new Error(`${f} (${r.status})`); return r[k](); };
   const [gltf, loc, sc, tb, fac, sg, pd] = await Promise.all([loader.loadAsync(BASE + 'hakone_yumoto.glb', e => { if (e.total) $('#bar').value = e.loaded / e.total * .85; }), get('locations.json', 'json'), get('scatter.json', 'json'), get('trees.bin', 'arrayBuffer'), get('facades.json', 'json'), get('signs.json', 'json'), get('props.json', 'json')]);
   U.uGoal.value.fromArray(loc.goal.building);
@@ -32,19 +33,20 @@ async function start() {
   const mode = $('#mode'), setMode = m => { ctl.setMode(m); mode.textContent = m === 'fly' ? '飛行モード' : '散歩モード'; $('#lift').hidden = m !== 'fly'; }; mode.addEventListener('click', () => setMode(ctl.mode === 'fly' ? 'walk' : 'fly'));
   const goStart = () => ctl.place(loc.start.position, loc.start.heading, .02), goGoal = () => { const b = loc.goal.face || loc.goal.building, p = loc.goal.view || loc.goal.position; ctl.place(p, Math.atan2(p[0] - b[0], p[2] - b[2]), .2); };
   const warp = f => { $('#fade').style.opacity = 1; setTimeout(() => { setMode('walk'); f(); $('#fade').style.opacity = 0; }, 300); }; $('#toStart').addEventListener('click', () => warp(goStart)); $('#toGoal').addEventListener('click', () => warp(goGoal));
+  { const b = $('#quality'); b.textContent = HQ ? '画質: 高画質' : '画質: 軽量'; b.title = '押すと切り替えて読み込み直します'; b.addEventListener('click', switchQuality); } if (HQ) { const { Post } = await import('./post.js'); post = new Post(renderer, scene, cam, U.uNight); extra = (await import('./extra.js')).makeExtra(scene, ctl, mesh, loc.route); }
   goStart(); const t0 = Q.has('t') ? +Q.get('t') : 15.5; slider.value = t0; setTime(t0);
-  const resize = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 72 : 60; cam.updateProjectionMatrix(); const b = renderer.getDrawingBufferSize(new THREE.Vector2()); lamps.gm.uniforms.h.value = b.y / (2 * Math.tan(cam.fov * Math.PI / 360)); atm.starMat.uniforms.px.value = pr; }; addEventListener('resize', resize); resize();
+  const resize = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 72 : 60; cam.updateProjectionMatrix(); const b = renderer.getDrawingBufferSize(new THREE.Vector2()); lamps.gm.uniforms.h.value = b.y / (2 * Math.tan(cam.fov * Math.PI / 360)); atm.starMat.uniforms.px.value = pr; post?.setSize(b.x, b.y); }; addEventListener('resize', resize); resize();
 
   const fwd = new THREE.Vector3(), foc = new THREE.Vector3(); let last = performance.now(), acc = 0, fr = 0, hud = 0, frames = 0;
   const frame = now => {
     const raw = (now - last) / 1000, dt = Math.min(raw, .05); last = now; U.uTime.value += dt; if (tTo !== null) { const d = tTo - tNow, s = Math.sign(d) * Math.min(Math.abs(d), Math.max(.4, Math.abs(d) * 2.2) * dt); const t = Math.abs(d) < .01 ? tTo : tNow + s; if (t === tTo) tTo = null; slider.value = t; setTime(t); }
     ctl.update(dt); const p = cam.position, alt = Math.max(0, p.y - ctl.groundY); cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); const half = Math.min(650, 95 + alt * 2.4); foc.copy(p).addScaledVector(fwd, half * .62); foc.y = ctl.groundY;
-    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); props.update(p); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
+    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); props.update(p); extra?.update(p); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
     if (now - hud > 200) { hud = now; const g = loc.goal.position, d = Math.hypot(p.x - g[0], p.z - g[2]); $('#dist').textContent = d < 12 ? '到着' : Math.round(d) + ' m'; }
-    renderer.render(scene, cam); frames++;
-    if (raw < .25) { acc += raw; fr++; } if (fr >= 90) { const f = acc / fr; acc = fr = 0; const n = f > 1 / 38 ? Math.max(.85, pr - .2) : f < 1 / 57 ? Math.min(devicePixelRatio, 1.75, pr + .1) : pr; if (Math.abs(n - pr) > .01 && !Q.has('fixed')) { pr = n; resize(); } }
+    if (post) { goal.label.material.color.setScalar(1.7 / renderer.toneMappingExposure); post.render(); } else renderer.render(scene, cam); frames++;
+    if (raw < .25) { acc += raw; fr++; } if (fr >= (HQ ? 45 : 90)) { const f = acc / fr; acc = fr = 0; if (post && post.ao && pr <= prMin && f > 1 / 24 && !Q.has('fixed')) post.ao = false; const n = f > 1 / 38 ? Math.max(prMin, pr - .2) : f < 1 / 57 ? Math.min(prMax, pr + .1) : pr; if (Math.abs(n - pr) > .01 && !Q.has('fixed')) { pr = n; resize(); } }
   };
-  window.__app = { THREE, scene, cam, ctl, atm, loc, setTime, setMode, goGoal, goStart, renderer, get frames() { return frames; }, info: () => ({ ...renderer.info.render, pr }) };
+  window.__app = { THREE, scene, cam, ctl, atm, loc, setTime, setMode, goGoal, goStart, renderer, HQ, post, extra, get frames() { return frames; }, info: () => ({ ...renderer.info.render, pr }) };
   frame(performance.now()); renderer.setAnimationLoop(frame); $('#bar').value = 1; $('#load').classList.add('done'); window.__ready = true;
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('#load').classList.remove('done'); $('#msg').textContent = '描画が停止しました。ページを再読み込みしてください'; });
 }
