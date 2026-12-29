@@ -67,3 +67,17 @@ export function makeGoal(scene, loc) {
   const pts = loc.route.slice(2, -1), im = new THREE.InstancedMesh(new THREE.CircleGeometry(.17, 14).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12, uniforms: { t: U.uTime, e: { value: 1 } }, vertexShader: 'varying float a;uniform float t;void main(){vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);float i=float(gl_InstanceID);a=(.32+.6*pow(.5+.5*sin(i*.35-t*2.2),6.))*smoothstep(170.,60.,-p.z);gl_Position=projectionMatrix*p;}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(1.,.74,.36,a);\n#include <colorspace_fragment>\n}' }), pts.length); const m = new THREE.Matrix4(); pts.forEach((p, i) => im.setMatrixAt(i, m.makeTranslation(p[0], p[1] + .09, p[2]))); im.frustumCulled = false; im.renderOrder = 3; scene.add(im);
   return { ring, label };
 }
+
+/** 看板: 文字を1枚のテクスチャに描き、全看板を1メッシュにまとめる */
+export function makeSigns(scene, list) {
+  const W = 2048, [c, g] = canvas(W, W), P = [], N = [], T = [], I = [], ST = [['#f3ecdc', '#2a1a12'], ['#3a1d12', '#f6e6c4'], ['#1d3a2c', '#f2efe2'], ['#8e1f16', '#fff4dc'], ['#f7f5ee', '#1c2f55'], 0, 0, 0, ['#17110d', '#f2ddb0'], [null, '#1e1a16'], ['#1b1a19', '#f4f1e8']]; let x = 0, y = 0, row = 0;
+  g.clearRect(0, 0, W, W); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [raw, px, py, pz, yaw, w, h, st] of list) {
+    const vert = raw[0] === '|', s = vert ? raw.slice(1) : raw, [bg, fg] = ST[st], sc = Math.min(st === 9 ? 80 : 58, 380 / Math.max(w, h)), tw = Math.ceil(w * sc), th = Math.ceil(h * sc); if (x + tw + 4 > W) { x = 0; y += row + 4; row = 0; } if (y + th > W) break; row = Math.max(row, th);
+    if (bg) { g.fillStyle = bg; g.fillRect(x, y, tw, th); g.strokeStyle = fg; g.globalAlpha = .55; g.lineWidth = 1.5; g.strokeRect(x + 2, y + 2, tw - 4, th - 4); g.globalAlpha = 1; } g.fillStyle = fg; const F = k => g.font = `700 ${k}px "Yu Mincho","Noto Serif JP","Noto Serif CJK JP",serif`;
+    if (vert) { const k = Math.min(tw * .78, th / (s.length + .4)); F(k); [...s].forEach((ch, i) => { const rot = 'ー〜～（）()'.includes(ch); g.save(); g.translate(x + tw / 2, y + th / 2 + (i - (s.length - 1) / 2) * (th / (s.length + .2))); if (rot) g.rotate(Math.PI / 2); g.fillText(ch, 0, 0); g.restore(); }); } else { F(Math.min(th * .72, tw * .92 / s.length)); g.fillText(s, x + tw / 2, y + th / 2 + 1, tw * .94); }
+    const b = P.length / 3, cx = Math.cos(yaw), sn = Math.sin(yaw); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const a = (u - .5) * w; P.push(px + cx * a, py + (v - .5) * h, pz - sn * a); N.push(sn, 0, cx); T.push((x + u * tw) / W, 1 - (y + (1 - v) * th) / W); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); x += tw + 4;
+  }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); G.setIndex(I);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(G, patch(new THREE.MeshStandardMaterial({ map: t, alphaTest: .35, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'sign', { emis: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.55)*uNight*.75;' })); m.receiveShadow = true; scene.add(m); return m;
+}

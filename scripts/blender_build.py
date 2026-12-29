@@ -14,10 +14,11 @@ M = {
  "roof_core": mat("roof_core", (1, 1, 1), .72, img="roof_core.jpg"), "roof_outer": mat("roof_outer", (1, 1, 1), .75, img="roof_outer.jpg"),
  "roof_plain": mat("roof_plain", (.11, .115, .12), .7),
  "wall": mat("wall_window_emissive", (.72, .68, .6), .82, emis=(.02, .012, .005)),   # 窓明かりはWeb側シェーダーで時間制御
+ "glass": mat("glass_rail", (.2, .35, .34), .1), "detail": mat("detail_parts", (.5, .48, .44), .7),
  "road": mat("road_asphalt", (.085, .087, .092), .93), "water": mat("water", (.03, .09, .085), .08), "bridge_deck": mat("bridge_deck", (.11, .11, .115), .9),
  "bridge_side": mat("bridge_concrete", (.46, .45, .42), .85), "rail_bed": mat("rail_ballast", (.22, .19, .165), 1), "rail": mat("rail_steel", (.4, .38, .36), .35, .9)}
 for name, m in M.items():
-    p = Z[name+"_p"].reshape(-1, 3); layers = [Z[name+s].reshape(-1, 2) for s in ("_uv", "_uv2") if name+s in Z]
+    p = Z[name+"_p"].reshape(-1, 3); layers = [Z[name+s].reshape(-1, 2) for s in ("_uv", "_uv2", "_uv3") if name+s in Z]
     _, ix, iv = np.unique(np.round(p*1000).astype(np.int64), axis=0, return_index=True, return_inverse=True); iv = iv.ravel(); f = iv.reshape(-1, 3)
     ok = (f[:, 0] != f[:, 1])&(f[:, 1] != f[:, 2])&(f[:, 0] != f[:, 2]); f = f[ok]; lp = np.repeat(ok, 3)
     me = bpy.data.meshes.new(name); me.vertices.add(len(ix)); me.vertices.foreach_set("co", p[ix].ravel())

@@ -5,7 +5,7 @@ export const CORE = { x0: -852, z0: -348, w: 1200, h: 1152 }; // 地形コア範
 export const U = {
   uTime: { value: 0 }, uNight: { value: 0 }, uLit: { value: .5 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
   uFogC: { value: new THREE.Color() }, uFogS: { value: new THREE.Color() }, uFogD: { value: .0004 },
-  uLight: { value: null }, uNoise: { value: null }, uGoal: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4() }
+  uLight: { value: null }, uNoise: { value: null }, uFac: { value: null }, uGoal: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4() }
 };
 const FRAG = /* glsl */`
 uniform float uTime,uNight,uLit,uFogD; uniform vec3 uSun,uFogC,uFogS,uGoal; uniform sampler2D uLight,uNoise; varying vec3 vWP;

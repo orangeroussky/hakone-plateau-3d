@@ -10,7 +10,8 @@ from geo import *
 T0 = time.time()
 def log(*a): print(f"[{time.time()-T0:5.1f}s]", *a, flush=True)
 rng = np.random.default_rng(7); OUT = {}
-def put(name, tris, uv=None, uv2=None):
+def put(name, tris, uv=None, uv2=None, uv3=None):
+    if uv3 is not None: OUT[name+"_uv3"] = np.asarray(uv3, np.float32).reshape(-1, 3, 2)
     tris = np.asarray(tris, np.float32).reshape(-1, 3, 3); OUT[name+"_p"] = tris
     if uv is not None: OUT[name+"_uv"] = np.asarray(uv, np.float32).reshape(-1, 3, 2)
     if uv2 is not None: OUT[name+"_uv2"] = np.asarray(uv2, np.float32).reshape(-1, 3, 2)
@@ -103,7 +104,7 @@ def tess(rs):
     t = V[f]; c = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0])
     fl = (c@n) < 0; t[fl] = t[fl][:, ::-1]
     return t, n
-rid = []; roofs, walls, wuv, wuv2, foot, bl = [], [], [], [], [], []; nl2 = 0
+WP = []; ZB = []; wuv3 = []; rid = []; roofs, walls, wuv, wuv2, foot, bl = [], [], [], [], [], []; nl2 = 0
 for m in ("77", "78", "87", "88"):
     for _, e in etree.iterparse(str(DATA/f"gml/523960{m}_bldg_6697_op.gml"), tag=B+"Building"):
         R, S = [], []
@@ -122,6 +123,7 @@ for m in ("77", "78", "87", "88"):
         z0 = min([r[0][:, 2].min() for r in S+R]); eave = np.median([r[0][:, 2].max() for r in S])-z0 if S else 3
         fp = unary_union([Polygon(r[0][:, :2]).buffer(0) for r in R]); foot.append(fp); c = fp.centroid
         zg = float(ground(c.x, c.y)[0])
+        zb = float(np.clip(zg-.1, z0, max(z0, z0+eave-2.6))); ZB.append(zb)   # 1階の床の高さ(地面に埋まる分を除く)
         bl.append((c.x, c.y, z0, z0+eave, fp.area, zg))
         for r in R:
             t, n = tess(r)
@@ -132,11 +134,13 @@ for m in ("77", "78", "87", "88"):
             t, n = tess(r)
             if t is None: continue
             d = np.array([-n[1], n[0]]); d /= max(np.linalg.norm(d), 1e-6); u = t[..., :2]@d; u -= (r[0][:, :2]@d).min()
-            walls.append(t); wuv.append(np.stack([u, t[..., 2]-z0], -1)); wuv2.append(np.broadcast_to([h, min(eave, 60)/60], t.shape[:2]+(2,)))
+            ul = r[0][:, :2]@d; Lw = np.ptp(ul); wuv3.append(np.broadcast_to([(len(foot)-.5)/2048, min(Lw, 100)/100], t.shape[:2]+(2,)))
+            if abs(n[2]) < .3 and Lw > 1: WP.append((len(foot)-1, r[0][ul.argmin(), :2], r[0][ul.argmax(), :2], n[:2]/np.linalg.norm(n[:2]), r[0][:, 2].min(), r[0][:, 2].max(), Lw, r[0][ul < ul.min()+.15, 2].max(), r[0][ul > ul.max()-.15, 2].max()))
+            walls.append(t); wuv.append(np.stack([u, t[..., 2]-zb], -1)); wuv2.append(np.broadcast_to([h, min(max(z0+eave-zb, 2.6), 60)/60], t.shape[:2]+(2,)))
         e.clear()
 roofs = np.concatenate(roofs); incore = shapely.contains_xy(corebox, roofs[..., 0].mean(1), roofs[..., 1].mean(1))
 rid = np.concatenate(rid)   # 屋根の書き出しは写真補正後
-put("wall", np.concatenate(walls), np.concatenate(wuv), np.concatenate(wuv2)); bl = np.array(bl)
+put("wall", np.concatenate(walls), np.concatenate(wuv), np.concatenate(wuv2), np.concatenate(wuv3)); bl = np.array(bl)
 log("buildings", len(foot), "LOD2", nl2, "基部と地形の差 median/5%/95%", np.percentile(bl[:, 2]-bl[:, 5], [50, 5, 95]).round(2))
 FOOT = unary_union(foot); footc = FOOT.intersection(corebox)
 
@@ -150,7 +154,8 @@ for i, t, g, n in br:      # 駅前の歩道橋群 (川を渡らない歩行者�
 chains = {}
 for i, t, g, n in br:
     kind = t.get("highway") or "rail"; chains.setdefault((kind, "" if kind != "steps" else i), []).append(LineString(g))
-deck, side, DECKS = [], [], []
+deck, side, DECKS = [], [], []; DT, DU = [], []; rside = []
+exec(open(ROOT/'scripts/details.py', encoding='utf-8').read().split('#==PART2')[0])
 for (kind, _), ls in chains.items():
     ml = linemerge(ls) if len(ls) > 1 else ls[0]
     for l in (ml.geoms if ml.geom_type == "MultiLineString" else [ml]):
@@ -168,12 +173,15 @@ for (kind, _), ls in chains.items():
         a, b = c+nn*hw, c-nn*hw; v = lambda q, dz: np.column_stack([q, z+dz])
         def strip(p, q, o): 
             for i in range(n-1): o += [[p[i], q[i], q[i+1]], [p[i], q[i+1], p[i+1]]]
+        if kind != "rail" and max(np.array(ze)-ground(np.array(ends)[:, 0], np.array(ends)[:, 1])) > 4: covered(c, a, b, z, n, kind); DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind)); continue
+        red = kind == "footway" and LineString(c).intersects(WATER) and np.hypot(*(c.mean(0)-np.array([60, -62]))) < 60; keep_side, side = side, ([] if red else side)
         th = .35 if kind in ("footway", "steps", "path", "pedestrian") else .9
         strip(v(a, .07), v(b, .07), deck); strip(v(b, -th), v(a, -th), side); strip(v(a, -th), v(a, .07), side); strip(v(b, .07), v(b, -th), side)
         if kind not in ("rail",):
             for q, sg in ((a, 1), (b, -1)):       # 高欄
                 qi = q-nn*sg*.18; strip(v(q, 0), v(q, 1.05), side) if sg > 0 else strip(v(q, 1.05), v(q, 0), side)
                 strip(v(q, 1.05), v(qi, 1.05), side) if sg > 0 else strip(v(qi, 1.05), v(q, 1.05), side); strip(v(qi, 1.05), v(qi, 0), side) if sg > 0 else strip(v(qi, 0), v(qi, 1.05), side)
+        if red: DT.append(np.array(side)); DU.append(np.full((len(side), 3, 2), [(8+.5)/32, 0])); side = keep_side; log('red bridge', c.mean(0).round())
         DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind))
 put("bridge_deck", deck); put("bridge_side", side); log("bridges", len(DECKS))
 def surface(x, y):
@@ -320,11 +328,12 @@ for p in rc:
     if not 30 < d < 85 or p[1] < Z_[1]-8 or OB.distance(Point(p)) < 3.5: continue
     c = OB.intersection(LineString([p, (gc.x, gc.y)])).length*4+abs(d-48)*.5+max(0, bl[gi, 2]-surface(p[:1], p[1:])[0])*1.5
     if c < best[0]: best = (c, p)
-vp = best[1]; log("view", best); sx = np.array(R.coords[0]); face = RP[4]-sx
+vp = np.array(shapely.ops.nearest_points(ROAD.buffer(-1.2), Point(-486, -398))[0].coords[0]); log("view", best); sx = np.array(R.coords[0]); face = RP[4]-sx
 loc = dict(crs="origin=station front; x=east, y=up, z=south; 1 unit = 1 m", origin=dict(lat=LAT0, lon=LON0, elevation=round(H0, 2)),
   start=dict(name="箱根湯本駅", position=v3(*sx, RZ[0]), heading=round(float(np.arctan2(-face[0], face[1])), 3), **ll(*sx), stationBuilding=v3(st.centroid.x, st.centroid.y, ground(st.centroid.x, st.centroid.y)[0])),
-  goal=dict(name="月の宿 紗ら", position=v3(*Z_, RZ[-1]), building=v3(gc.x, gc.y, bl[gi, 2]), view=v3(vp[0], vp[1], surface(vp[:1], vp[1:])[0]), roofY=round(float(bl[gi, 3]), 2), **ll(gc.x, gc.y)),
+  goal=dict(name="月の宿 紗ら", position=v3(*Z_, RZ[-1]), building=v3(gc.x, gc.y, bl[gi, 2]), view=v3(vp[0], vp[1], surface(np.array(vp[:1]), np.array(vp[1:]))[0]), face=v3(-497, -423, RZ[-1]), roofY=round(float(bl[gi, 3]), 2), **ll(gc.x, gc.y)),
   route=[v3(p[0], p[1], z) for p, z in zip(RP, RZ)], routeLength=round(R.length, 1))
+exec(open(ROOT/'scripts/details.py', encoding='utf-8').read().split('#==PART2')[1])
 json.dump(loc, open(ROOT/"public/locations.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 json.dump(dict(lamps=[v3(l[0], l[1], z)+[round(float(l[2]), 2)] for l, z in zip(lamps, lz)], lanterns=[v3(*l, z) for l, z in zip(lan, laz)], buildings=[[round(float(q), 1) for q in (b[0], b[2], -b[1], b[3])] for b in bl if corebox.contains(Point(b[:2]))]), open(ROOT/"public/scatter.json", "w"))
 np.savez(DATA/"build.npz", **OUT); print({k: loc[k] for k in ("origin", "start", "goal", "routeLength")}); print("goal bldg match dist", np.hypot(bl[gi, 0]-gc.x, bl[gi, 1]-gc.y))
