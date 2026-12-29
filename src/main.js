@@ -1,0 +1,49 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+import { BASE, U, makeNoise } from './shared.js';
+import { buildMaterials } from './materials.js';
+import { Atmosphere } from './sky.js';
+import { Trees, Lamps, makeGoal } from './scatter.js';
+import { Controls } from './controls.js';
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree; THREE.Mesh.prototype.raycast = acceleratedRaycast;
+const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search);
+
+async function start() {
+  const canvas = $('#view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  let pr = Math.min(devicePixelRatio, 1.75); const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, .15, 12000); U.uNoise.value = makeNoise();
+  const draco = new DRACOLoader(), loader = new GLTFLoader().setDRACOLoader(draco), get = async (f, k) => { const r = await fetch(BASE + f); if (!r.ok) throw new Error(`${f} (${r.status})`); return r[k](); };
+  const [gltf, loc, sc, tb] = await Promise.all([loader.loadAsync(BASE + 'hakone_yumoto.glb', e => { if (e.total) $('#bar').value = e.loaded / e.total * .85; }), get('locations.json', 'json'), get('scatter.json', 'json'), get('trees.bin', 'arrayBuffer')]);
+  U.uGoal.value.fromArray(loc.goal.building);
+  const src = {}, mesh = {}; gltf.scene.traverse(o => { if (o.isMesh) { src[o.material.name] = o.material; mesh[o.material.name] = o; } }); const M = buildMaterials(src);
+  for (const [n, o] of Object.entries(mesh)) { if (!M[n]) throw new Error('材質がありません: ' + n); o.material = M[n]; o.receiveShadow = true; o.castShadow = !['road_asphalt', 'water', 'rail_steel', 'rail_ballast', 'bridge_deck'].includes(n); }
+  scene.add(gltf.scene); gltf.scene.updateMatrixWorld(true); const wall = mesh.wall_window_emissive, ground = ['terrain_core', 'terrain_outer', 'road_asphalt', 'bridge_deck'].map(n => mesh[n]); [...ground, wall].forEach(m => m.geometry.computeBoundsTree());
+  $('#bar').value = .92;
+  const atm = new Atmosphere(renderer, scene), trees = new Trees(scene, tb), lamps = new Lamps(scene, sc, loc.goal.building), goal = makeGoal(scene, loc), ctl = new Controls(cam, canvas, ground, wall, loc.route);
+
+  const label = t => t < 4.5 ? '深夜' : t < 6 ? '夜明け' : t < 10.5 ? '朝' : t < 14 ? '昼' : t < 16 ? '午後' : t < 18.25 ? '夕方' : t < 23.5 ? '夜' : '深夜';
+  const slider = $('#time'), pres = [...document.querySelectorAll('#presets button')]; let tNow = 15.5, tTo = null;
+  const show = t => { const m = Math.round(t * 60), h = Math.floor(m / 60); $('#clock').value = `${h}:${String(m % 60).padStart(2, '0')} ${label(t)}`; pres.forEach(b => b.classList.toggle('on', Math.abs(b.dataset.t - t) < .02)); };
+  const setTime = t => { tNow = t; atm.set(t); show(t); }; slider.addEventListener('input', () => { tTo = null; setTime(+slider.value); }); pres.forEach(b => b.addEventListener('click', () => tTo = +b.dataset.t));
+  const mode = $('#mode'), setMode = m => { ctl.setMode(m); mode.textContent = m === 'fly' ? '飛行モード' : '散歩モード'; $('#lift').hidden = m !== 'fly'; }; mode.addEventListener('click', () => setMode(ctl.mode === 'fly' ? 'walk' : 'fly'));
+  const goStart = () => ctl.place(loc.start.position, loc.start.heading, .02), goGoal = () => { const b = loc.goal.building, p = loc.goal.view || loc.goal.position; ctl.place(p, Math.atan2(p[0] - b[0], p[2] - b[2]), .16); };
+  const warp = f => { $('#fade').style.opacity = 1; setTimeout(() => { setMode('walk'); f(); $('#fade').style.opacity = 0; }, 300); }; $('#toStart').addEventListener('click', () => warp(goStart)); $('#toGoal').addEventListener('click', () => warp(goGoal));
+  goStart(); const t0 = Q.has('t') ? +Q.get('t') : 15.5; slider.value = t0; setTime(t0);
+  const resize = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 72 : 60; cam.updateProjectionMatrix(); const b = renderer.getDrawingBufferSize(new THREE.Vector2()); lamps.gm.uniforms.h.value = b.y / (2 * Math.tan(cam.fov * Math.PI / 360)); atm.starMat.uniforms.px.value = pr; }; addEventListener('resize', resize); resize();
+
+  const fwd = new THREE.Vector3(), foc = new THREE.Vector3(); let last = performance.now(), acc = 0, fr = 0, hud = 0, frames = 0;
+  const frame = now => {
+    const raw = (now - last) / 1000, dt = Math.min(raw, .05); last = now; U.uTime.value += dt; if (tTo !== null) { const d = tTo - tNow, s = Math.sign(d) * Math.min(Math.abs(d), Math.max(.4, Math.abs(d) * 2.2) * dt); const t = Math.abs(d) < .01 ? tTo : tNow + s; if (t === tTo) tTo = null; slider.value = t; setTime(t); }
+    ctl.update(dt); const p = cam.position, alt = Math.max(0, p.y - ctl.groundY); cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); const half = Math.min(650, 95 + alt * 2.4); foc.copy(p).addScaledVector(fwd, half * .62); foc.y = ctl.groundY;
+    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
+    if (now - hud > 200) { hud = now; const g = loc.goal.position, d = Math.hypot(p.x - g[0], p.z - g[2]); $('#dist').textContent = d < 12 ? '到着' : Math.round(d) + ' m'; }
+    renderer.render(scene, cam); frames++;
+    if (raw < .25) { acc += raw; fr++; } if (fr >= 90) { const f = acc / fr; acc = fr = 0; const n = f > 1 / 38 ? Math.max(.85, pr - .2) : f < 1 / 57 ? Math.min(devicePixelRatio, 1.75, pr + .1) : pr; if (Math.abs(n - pr) > .01 && !Q.has('fixed')) { pr = n; resize(); } }
+  };
+  window.__app = { THREE, scene, cam, ctl, atm, loc, setTime, setMode, goGoal, goStart, renderer, get frames() { return frames; }, info: () => ({ ...renderer.info.render, pr }) };
+  frame(performance.now()); renderer.setAnimationLoop(frame); $('#bar').value = 1; $('#load').classList.add('done'); window.__ready = true;
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('#load').classList.remove('done'); $('#msg').textContent = '描画が停止しました。ページを再読み込みしてください'; });
+}
+start().catch(e => { console.error(e); $('#msg').textContent = '読み込みに失敗しました: ' + e.message + '。通信を確認して再読み込みしてください'; window.__fail = String(e); });

@@ -1,0 +1,27 @@
+// 実タッチ/クリックイベントによる操作テスト: node scripts/e2e.mjs <url>
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true }); const err = []; let bad = 0;
+p.on('console', m => ['error', 'warning'].includes(m.type()) && err.push(m.text().slice(0, 300))); p.on('pageerror', e => err.push(e.message)); p.on('response', r => r.status() >= 400 && err.push(r.status() + ' ' + r.url()));
+const ok = (n, c, x = '') => { console.log(c ? 'OK  ' : 'NG  ', n, x); if (!c) bad++; };
+await p.goto(process.argv[2] + '?fixed=1'); await p.waitForFunction('window.__ready||window.__fail', null, { timeout: 60000 }); await p.waitForTimeout(900);
+ok('読み込み', !(await p.evaluate('window.__fail')));
+const S = () => p.evaluate(() => { const A = __app, c = A.cam.position; return { x: c.x, y: c.y, z: c.z, g: A.ctl.groundY, yaw: A.ctl.yaw, mode: A.ctl.mode, clock: document.querySelector('#clock').value, dist: document.querySelector('#dist').textContent, sun: A.atm.sun.toArray(), stars: A.atm.stars.visible }; });
+const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 0]) => ({ x, y, id })) });
+const mid = async q => { const r = await p.locator(q).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+let a = await S(); ok('初期 15:30', a.clock.startsWith('15:30'), a.clock); ok('接地・目線1.6m', Math.abs(a.y - a.g - 1.6) < .05, (a.y - a.g).toFixed(3));
+const [jx, jy] = await mid('#stick'); await T('touchStart', [[jx, jy]]); await T('touchMove', [[jx, jy - 48]]); await p.waitForTimeout(1200); let c = await S(); const d = Math.hypot(c.x - a.x, c.z - a.z); ok('スティックで前進', d > 2, d.toFixed(1) + 'm');
+await T('touchStart', [[jx, jy - 48], [330, 500, 1]]); await T('touchMove', [[jx, jy - 48], [250, 500, 1]]); await p.waitForTimeout(150); let e = await S(); ok('歩きながらスワイプ視点回転', Math.abs(e.yaw - c.yaw) > .2, (e.yaw - c.yaw).toFixed(2)); await T('touchEnd', []);
+await p.waitForTimeout(700); a = await S(); await p.waitForTimeout(300); c = await S(); ok('指を離すと停止', Math.hypot(c.x - a.x, c.z - a.z) < .05);
+const r = await p.locator('#time').boundingBox(), X = t => r.x + 15 + (r.width - 30) * t / 24, y = r.y + r.height / 2; await T('touchStart', [[X(15.5), y]]); let mono = []; for (let t = 15; t >= 6; t -= 1) { await T('touchMove', [[X(t), y]]); await p.waitForTimeout(40); mono.push((await S()).sun[0]); } await T('touchEnd', []); c = await S();
+ok('スライダーを指で連続操作', /^[56]:/.test(c.clock), c.clock); ok('太陽が西→東へ連続移動', mono.every((v, i) => !i || v > mono[i - 1]));
+for (const [i, t] of [['6.5', '6:30 朝'], ['12', '12:00 昼'], ['17.25', '17:15 夕方'], ['20.5', '20:30 夜']]) { await p.tap(`[data-t="${i}"]`); await p.waitForFunction(q => document.querySelector('#clock').value === q, t, { timeout: 12000 }).catch(() => {}); c = await S(); ok('プリセット ' + t, c.clock === t, c.clock); } ok('夜に星が出る', c.stars);
+await p.tap('#mode'); c = await S(); ok('飛行モード', c.mode === 'fly'); const [ux, uy] = await mid('#up'); await T('touchStart', [[ux, uy]]); await p.waitForTimeout(1200); await T('touchEnd', []); e = await S(); ok('上昇ボタン', e.y > c.y + 4, (e.y - c.y).toFixed(1) + 'm');
+const [dx, dy] = await mid('#down'); await T('touchStart', [[dx, dy]]); await p.waitForTimeout(700); await T('touchEnd', []); c = await S(); ok('下降ボタン', c.y < e.y - 1, (c.y - e.y).toFixed(1) + 'm'); await p.tap('#mode'); await p.waitForTimeout(1500); c = await S(); ok('散歩に戻ると接地', c.mode === 'walk' && Math.abs(c.y - c.g - 1.6) < .1);
+await p.tap('#toGoal'); await p.waitForTimeout(900); c = await S(); ok('目的地へワープ', parseInt(c.dist) < 80 || c.dist === '到着', c.dist); await p.tap('#toStart'); await p.waitForTimeout(900); c = await S(); ok('駅へ戻る', parseInt(c.dist) > 600, c.dist);
+// 経路の全点で接地できるか + 壁の当たり判定
+const g = await p.evaluate(() => { const A = __app, R = A.loc.route; let miss = 0, max = 0; for (const q of R) { const h = A.ctl.floor(q[0], q[2], q[1]); if (!isFinite(h)) miss++; else max = Math.max(max, Math.abs(h - q[1])); }
+  const C = A.ctl, W = C.walls.geometry, P = W.attributes.position, I = W.index, v = new A.THREE.Vector3(), u = v.clone(), w = v.clone(), n = v.clone(); let tried = 0, held = 0; for (let k = 0; k < I.count && tried < 40; k += 2997) { v.fromBufferAttribute(P, I.getX(k)); u.fromBufferAttribute(P, I.getX(k + 1)); w.fromBufferAttribute(P, I.getX(k + 2)); n.copy(u).sub(v).cross(w.clone().sub(v)); if (n.length() < 30) continue; n.normalize(); if (Math.abs(n.y) > .1) continue; const m = v.clone().add(u).add(w).divideScalar(3), s = m.clone().addScaledVector(n, .4); if (C.onRoute(s)) continue; C.groundY = m.y - 1; tried++; if (C.blocked(s, n.clone().negate())) held++; } A.goStart(); return { miss, max, tried, held }; });
+ok('経路の全点で接地', g.miss === 0 && g.max < 1.5, JSON.stringify(g)); ok('壁を通り抜けない', g.tried > 5 && g.held === g.tried, `${g.held}/${g.tried}`);
+const f = await p.evaluate(async () => { const n = __app.frames, t = performance.now(); await new Promise(r => setTimeout(r, 3000)); return (__app.frames - n) / (performance.now() - t) * 1000; }); console.log('参考fps(このPCの内蔵GPU)', f.toFixed(0));
+ok('コンソールのエラー・警告なし', err.length === 0, [...new Set(err)].join(' | ')); await b.close(); process.exit(bad ? 1 : 0);

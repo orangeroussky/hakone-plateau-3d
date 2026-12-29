@@ -1,0 +1,46 @@
+import * as THREE from 'three';
+export const BASE = import.meta.env.BASE_URL;
+export const CORE = { x0: -852, z0: -348, w: 1200, h: 1152 }; // 地形コア範囲 (x東, z南)
+// 全材質で共有するuniform。時間帯の変化はここを書き換えるだけで反映される
+export const U = {
+  uTime: { value: 0 }, uNight: { value: 0 }, uLit: { value: .5 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
+  uFogC: { value: new THREE.Color() }, uFogS: { value: new THREE.Color() }, uFogD: { value: .0004 },
+  uLight: { value: null }, uNoise: { value: null }, uGoal: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4() }
+};
+const FRAG = /* glsl */`
+uniform float uTime,uNight,uLit,uFogD; uniform vec3 uSun,uFogC,uFogS,uGoal; uniform sampler2D uLight,uNoise; varying vec3 vWP;
+float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+vec4 nz(vec2 p){return texture2D(uNoise,p);}
+vec3 lampGlow(float h){vec2 q=(vWP.xz-vec2(${CORE.x0}.,${CORE.z0}.))/vec2(${CORE.w}.,${CORE.h}.);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return vec3(0.);
+ return texture2D(uLight,q).r*exp(-max(h,0.)*.28)*vec3(1.,.52,.2)*uNight;}
+`;
+/** MeshStandardMaterial に共通の大気遠近・街灯光と、材質固有コードを差し込む */
+export function patch(mat, key, c = {}) {
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;uniform vec4 uNear;uniform float uTime;\n${c.vPars || ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${c.vert || ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvWP=(modelMatrix*q).xyz;}\n${c.vEnd || ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG}${c.pars || ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${c.color || ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${c.rough || ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${c.normal || ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${c.emis || ''}`)
+      .replace('#include <tonemapping_fragment>', `{vec3 d=vWP-cameraPosition;float l=length(d);d/=l;float f=1.-exp(-pow(uFogD*l,1.35));
+        float s=pow(clamp(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5))*.5+.5,0.,1.),3.);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uFogC,uFogS,s),f);}\n#include <tonemapping_fragment>`)
+      .replace('#include <fog_fragment>', '');
+  };
+  mat.customProgramCacheKey = () => 'hk-' + key;
+  return mat;
+}
+/** タイル可能なノイズ (RG=細かさ違いの値, BA=勾配) */
+export function makeNoise(n = 256) {
+  const oct = (cells, seed) => { const g = new Float32Array(cells * cells); let r = seed; for (let i = 0; i < g.length; i++) { r = (r * 16807) % 2147483647; g[i] = r / 2147483647; }
+    return (x, y) => { const X = x / n * cells, Y = y / n * cells, i = X | 0, j = Y | 0; let u = X - i, v = Y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const G = (a, b) => g[(b % cells) * cells + a % cells]; return (G(i, j) * (1 - u) + G(i + 1, j) * u) * (1 - v) + (G(i, j + 1) * (1 - u) + G(i + 1, j + 1) * u) * v; }; };
+  const a = [8, 16, 32, 64].map((c, i) => oct(c, 77 + i * 991)), b = [32, 64, 128, 256].map((c, i) => oct(c, 4242 + i * 313));
+  const H = new Float32Array(n * n), L = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let p = 0, q = 0, w = .5; for (let k = 0; k < 4; k++) { p += a[k](x, y) * w; q += b[k](x, y) * w; w *= .55; } L[y * n + x] = p; H[y * n + x] = q; }
+  const d = new Uint8Array(n * n * 4), c = v => Math.max(0, Math.min(255, v * 255));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, r = y * n + (x + 1) % n, u = ((y + 1) % n) * n + x; d[i * 4] = c((L[i] - .5) * 1.6 + .5); d[i * 4 + 1] = c((H[i] - .5) * 1.6 + .5); d[i * 4 + 2] = c((L[r] - L[i] + H[r] - H[i]) * 1.4 + .5); d[i * 4 + 3] = c((L[u] - L[i] + H[u] - H[i]) * 1.4 + .5); }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}

@@ -1,0 +1,38 @@
+# 箱根湯本 3D さんぽ
+
+箱根湯本駅から旅館「月の宿 紗ら」までの一帯を、時刻を自由に動かしながら歩ける・飛べる Web 3D アプリです（スマートフォンの Chrome 向け）。
+
+- 0:00〜24:00 の連続スライダー。太陽高度・方位は箱根の緯度経度と10月1日ごろの値で計算
+- Three.js `Sky` + PMREM 環境マップ、ACES、2048px シャドウ、空の色に追従する大気遠近
+- 夕方〜夜は窓・街灯・行灯が順に点灯
+- 散歩モード（目線1.6m・地面と橋に接地・壁の当たり判定）と飛行モード
+
+## 動かし方
+
+```
+npm install
+npm run dev      # http://localhost:5173
+npm run build
+```
+
+## データと出典
+
+| 内容 | 出典 |
+|---|---|
+| 建物(LOD2/LOD1)・地形・道路 | 国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/) 3D都市モデル 箱根町（2020年度）を加工。メッシュ 52396077 / 78 / 87 / 88 |
+| 地面・屋根の色 | [国土地理院](https://maps.gsi.go.jp/development/ichiran.html) 全国最新写真（シームレス）を加工 |
+| 川・橋・線路・経路・駅と宿の位置 | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors（ODbL） |
+
+**実データではないもの:** 箱根町の PLATEAU データには建物テクスチャが含まれないため、外壁の色と窓はシェーダーによる推定です。樹木（写真の緑から配置）、街灯、行灯、水面、橋の厚み・高欄も演出で、現地の外観とは異なります。
+
+## モデルの再生成
+
+`data/`（リポジトリには含めていません）に CityGML・OSM・写真を置き、順に実行します。
+
+```
+python scripts/prep_dem.py          # 地形TINの抽出
+python scripts/fetch_photo.py       # 航空写真
+python scripts/build_geometry.py    # 材質別ジオメトリ・経路・樹木
+blender -b --python scripts/blender_build.py   # GLB (Draco) 出力
+node scripts/e2e.mjs http://localhost:5173/    # 操作テスト
+```

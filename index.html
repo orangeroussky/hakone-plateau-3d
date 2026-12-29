@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b2430">
+<title>箱根湯本 3D さんぽ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23e08a3c'/><path d='M4 24l8-11 5 6 4-5 7 10z' fill='%23243a34'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="fade"></div>
+<header id="timebar" class="glass">
+  <div class="row"><output id="clock">15:30 午後</output>
+    <div id="presets"><button data-t="6.5">朝 <small>6:30</small></button><button data-t="12">昼 <small>12:00</small></button><button data-t="17.25">夕方 <small>17:15</small></button><button data-t="20.5">夜 <small>20:30</small></button></div></div>
+  <input id="time" type="range" min="0" max="24" step="0.01" value="15.5" aria-label="時刻 0:00から24:00">
+</header>
+<button id="mode" class="glass" aria-live="polite">散歩モード</button>
+<div id="hud" class="glass"><span>月の宿 紗ら まで</span><b id="dist">--</b></div>
+<div id="stick" aria-label="移動"><i></i></div>
+<div id="lift" hidden><button id="up" class="glass" aria-label="上昇">▲<small>上昇</small></button><button id="down" class="glass" aria-label="下降">▼<small>下降</small></button></div>
+<nav id="warp"><button id="toStart" class="glass">駅へ戻る</button><button id="toGoal" class="glass">目的地へワープ</button></nav>
+<footer id="credit">3D都市モデル: 国土交通省 <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">Project PLATEAU</a>（箱根町 2020年度）を加工 ／ 写真: <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a> ／ 地図: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors<br>窓・樹木・街灯・水面の質感は推定による演出です</footer>
+<div id="load"><div><h1>箱根湯本 3D さんぽ</h1><p id="msg">街を読み込んでいます</p><progress id="bar" max="1" value="0"></progress></div></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
