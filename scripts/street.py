@@ -1,0 +1,167 @@
+# details.py から読み込まれる。道の細部: 車線・歩道・縁石・柵・電柱・車・店先の小物・川の石
+from scipy.ndimage import gaussian_filter1d, median_filter
+RDB = ROAD.buffer(.2); DKB = dk.buffer(.3); WB = WATER.boundary; [shapely.prepare(g_) for g_ in (ROAD, RDB, DKB, WATER, FOOT, dk, WB)]; PR = {}; paint, paintc, walk, walkuv = [], [], [], []; rs_ = np.random.default_rng(21); RL = R
+_surf0 = surface
+def surface(x, y):      # 頭上の歩道橋は無視し、川の橋だけ考慮
+    z, g_ = _surf0(x, y), ground(x, y); return np.where(z > g_+3, g_, z)
+def prop(k, p, z, th, *a): PR.setdefault(k, []).append([*v3(p[0], p[1], z), round(float(th), 3), *a])
+face_ = lambda n: float(np.arctan2(n[0], -n[1])); along = lambda d: float(np.arctan2(d[1], d[0])); sz_ = lambda p: float(surface(np.array([p[0]]), np.array([p[1]]))[0])
+def section(l, sm=4):
+    """1mごとの中心線・法線・左右の道幅・建物までの距離"""
+    n = max(4, int(l.length)); c = np.array([l.interpolate(q).coords[0] for q in np.linspace(0, l.length, n)]); c = np.column_stack([gaussian_filter1d(c[:, k], sm, mode="nearest") for k in (0, 1)]); d = np.gradient(c, axis=0); d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]; nn = np.stack([-d[:, 1], d[:, 0]], 1); ex = np.zeros((n, 2)); fd = np.zeros((n, 2))
+    for s, sg in ((0, 1), (1, -1)):
+        ray = shapely.linestrings(np.stack([c, c+nn*sg*16], 1))
+        for k in range(n):
+            q = shapely.get_parts(ray[k].intersection(ROAD)); q = [g for g in q if g.distance(Point(c[k])) < .3]; ex[k, s] = q[0].length if q else 0
+            f = ray[k].intersection(FOOT); fd[k, s] = f.distance(Point(c[k])) if not f.is_empty else 16
+        ex[:, s] = gaussian_filter1d(median_filter(ex[:, s], 7), 2); fd[:, s] = median_filter(fd[:, s], 3)
+    return c, d, nn, ex, fd
+def ribbon(a, b, za, zb, ok, out, meta, val):
+    for k in range(len(a)-1):
+        if ok[k] and ok[k+1]:
+            A_, B_, C_, D_ = [*a[k], za[k]], [*b[k], zb[k]], [*b[k+1], zb[k+1]], [*a[k+1], za[k+1]]; t = np.array([[A_, B_, C_], [A_, C_, D_]])
+            if np.cross(t[0, 1]-t[0, 0], t[0, 2]-t[0, 0])[2] < 0: t = t[:, ::-1]; fl = True
+            else: fl = False
+            out.append(t)
+            if meta is not None: u = val(k); u = np.array(u); meta.append(u[:, ::-1] if fl else u)
+def stripe(c, nn, o, w, ok, col):
+    a, b = c+nn*(o-w/2)[:, None], c+nn*(o+w/2)[:, None]; ribbon(a, b, surface(*a.T)+.035, surface(*b.T)+.035, ok, paint, paintc, lambda k: np.full((2, 3, 2), [col, .5]))
+def sidewalk(c, d, nn, sg, i0_, i1_, ok, kind):
+    a, b = c+nn*(sg*i0_)[:, None], c+nn*(sg*i1_)[:, None]; m = (a+b)/2; sf = lambda q: gaussian_filter1d(surface(*q.T), 1.5); za = sf(a)+.17; zm = np.maximum(sf(m)+.15, za-.05); zb = np.maximum(sf(b)+.15, za-.05); L = np.arange(len(c))*1.; w_ = i1_-i0_
+    uv = lambda x0, x1: (lambda k: [[[kind*2000+L[k]*2, x0(k)], [kind*2000+L[k]*2, x1(k)], [kind*2000+(L[k]+1)*2, x1(k+1)]], [[kind*2000+L[k]*2, x0(k)], [kind*2000+(L[k]+1)*2, x1(k+1)], [kind*2000+(L[k]+1)*2, x0(k+1)]]])
+    ribbon(a, m, za, zm, ok, walk, walkuv, uv(lambda k: 0, lambda k: w_[k]/2)); ribbon(m, b, zm, zb, ok, walk, walkuv, uv(lambda k: w_[k]/2, lambda k: w_[k]))
+    a2 = a-nn*sg*.03; ribbon(a, a2, za, za-.32, ok, walk, walkuv, lambda k: np.full((2, 3, 2), [5000, 0.])); return a, b, za, zb
+# ---- 国道1号 ----
+TRL = [l for l in shapely.get_parts(linemerge(TR) if TR.geom_type != "LineString" else TR) if l.length > 25 and l.distance(RL) < 60]; SEC = []; hc = 3.1; poles = []; _T = unary_union(TRL); _off = [RL.interpolate(q) for q in np.arange(60, RL.length, 1)]; _tu = [p_ for p_, q_ in zip(_off[1:], _off[:-1]) if (p_.distance(_T) > 4) != (q_.distance(_T) > 4)]; TURN = unary_union(_tu).buffer(13) if _tu else Point(9e9, 9e9)
+for l in TRL:
+    c, d, nn, ex, fd = section(l); sh = np.where(ex.sum(1) < 14, np.clip((ex[:, 0]-ex[:, 1])/2, -1.8, 1.8), 0); sh = gaussian_filter1d(sh, 8); c = c+nn*sh[:, None]; ex = ex+np.stack([-sh, sh], 1); fd = fd+np.stack([-sh, sh], 1); n = len(c)
+    nearR = shapely.distance(shapely.points(c), RL) < 230; on_ = nearR & (ex.sum(1) > 5) & ~shapely.contains_xy(unary_union([q[1] for q in DECKS if q[4] not in ("footway", "pedestrian", "steps", "rail")] or [Point(9e9, 9e9)]), *c.T)
+    stripe(c, nn, np.zeros(n), .16, on_, .9)
+    for s, sg in ((0, 1), (1, -1)):
+        stripe(c, nn, np.full(n, sg*(hc-.12)), .14, on_ & (ex[:, s] < 9), .1); shp = fd[:, s] < 10.6; out = np.minimum(np.where(shp, fd[:, s]-.02, ex[:, s]), hc+.35+np.where(shp, 7.2, 3.6)); ok = on_ & ((ex[:, s] < 9.5) | shp) & (out-hc-.35 > .8); shapely.prepare(RL); ok &= shapely.distance(shapely.points(c+nn*sg*(hc+1.2)), RL) > 2.4
+        a, b, za, zb = sidewalk(c, d, nn, sg, np.full(n, hc+.32), np.maximum(out, hc+.4), ok, 0 if (c[:, 0].mean() > -1e9) else 1)
+        for k in range(1, n-2, 2):      # ガードパイプ(店の出入口は切れ目)
+            if ok[k] and ok[k+1] and ok[k-1] and (k//2) % 9 not in (0, 1) and out[k]-hc > 1.5 and not TURN.contains(Point(a[k])): q = a[k]+nn[k]*sg*.14; prop("pipe", q, za[k], along(d[k]), 1 if sg*nn[k][1] < 0 and c[k][0] > -78 else 0)
+        last = None
+        for k in range(6, n-3):         # 電柱
+            q = a[k]+nn[k]*sg*.34
+            if s == (0 if nn[len(nn)//2][1] > 0 else 1) and ok[k] and FOOT.distance(Point(q)) > .45 and (last is None or k-last >= 27) and not (-75 < q[0] < 45 and q[1] > -60) and dk.distance(Point(q)) > 2: poles.append((len(SEC), q, za[k])); last = k
+    SEC.append((c, d, nn, ex, fd, on_))
+def zebra(p):
+    j = min(((np.hypot(*(s[0]-p).T).min(), k) for k, s in enumerate(SEC)))[1]; c, d, nn = SEC[j][:3]; k = int(np.hypot(*(c-p).T).argmin())
+    for o in np.arange(-2.7, 2.8, .9):
+        for t_ in (-1.5, -.5, .5):
+            q = c[k]+nn[k]*o; A_ = [q+d[k]*t_-nn[k]*.23, q+d[k]*t_+nn[k]*.23, q+d[k]*(t_+1)+nn[k]*.23, q+d[k]*(t_+1)-nn[k]*.23]; z_ = [sz_(r)+.04 for r in A_]; t = np.array([[[*A_[i], z_[i]] for i in f] for f in ((0, 2, 1), (0, 3, 2))]); t = t if np.cross(t[0, 1]-t[0, 0], t[0, 2]-t[0, 0])[2] > 0 else t[:, ::-1]; paint.append(t); paintc.append(np.full((2, 3, 2), [.1, .5]))
+for p in ((-68, -50), (-165, -92), (-262, -152)): zebra(np.array(p, float))
+# ---- 滝通りなど宿までの道 ----
+s0 = next(q for q in np.arange(0, RL.length) if q > 300 and TR.distance(RL.interpolate(q)) > 9); RT = shapely.ops.substring(RL, s0, RL.length); c, d, nn, ex, fd = section(RT, 3); n = len(c); offr = ~shapely.contains_xy(dk, *c.T); wd = np.stack([shapely.distance(shapely.points(c+nn*sg*5), WATER) for sg in (1, -1)], 1); rail_last = -9; LAN2 = []
+for s, sg in ((0, 1), (1, -1)):
+    riv = (wd[:, s] < 9) & (wd[:, s] < wd[:, 1-s]) & offr & (ex[:, s] > 1.6) & (ex[:, s] < 7); riv = median_filter(riv.astype(int), 9) > 0; e_ = np.minimum(ex[:, s], 5.2); okl = offr & (ex[:, s] > 1.5) & (ex[:, s] < 7); ek_ = np.flatnonzero(np.diff(np.r_[0, okl.astype(int), 0]))
+    for i0_, i1_ in zip(ek_[::2], ek_[1::2]):
+        if i1_-i0_ < 12: okl[i0_:i1_] = False
+    stripe(c, nn, sg*np.where(riv, e_-2.0, e_-.45), .13, okl, .1)
+    ed_ = np.flatnonzero(np.diff(np.r_[0, riv.astype(int), 0]))
+    for i0_, i1_ in zip(ed_[::2], ed_[1::2]):
+        if i1_-i0_ < 12: riv[i0_:i1_] = False
+    a, b, za, zb = sidewalk(c, d, nn, sg, e_-1.85, e_, riv, 1)
+    for k in range(0, n-2, 2):
+        if riv[k] and riv[k+1]: prop("wood", b[k]-nn[k]*sg*.12, zb[k], along(b[min(k+2, n-1)]-b[k]))
+    for k in range(5, n, 24):
+        if riv[k]: q = b[k]-nn[k]*sg*.35; LAN2.append([*q, zb[k], np.arctan2(nn[k][1]*sg, nn[k][0]*sg)+np.pi])
+    last = -99
+    for k in range(4, n):
+        q = c[k]+nn[k]*sg*(ex[k, s]+.35)
+        if s == int(np.median(wd[:, 0]) > np.median(wd[:, 1])) ^ 1 and offr[k] and not riv[k] and k-last > 29 and ROAD.distance(Point(q)) > .2 and FOOT.distance(Point(q)) > .4 and ex[k, s] < 7: poles.append((90, q, sz_(q))); last = k
+WIRES = []
+for (g0, p, z), (g1, q, z2) in zip(poles[:-1], poles[1:]):
+    if g0 == g1 and np.hypot(*(q-p)) < 48:
+        t = (q-p)/np.hypot(*(q-p)); m = np.array([-t[1], t[0]])
+        for o, h_ in ((-.75, 9.3), (0, 9.3), (.75, 9.3), (.1, 7.6), (.16, 6.4), (.1, 6.1)): WIRES.append([v3(*(p+m*o), z+h_), v3(*(q+m*o), z2+h_)])
+for g0, p, z in poles:
+    prop("pole", p, z, 0 if g0 != 90 else 1.2); cand = sorted((np.hypot(*(w[1]-p)), w) for w in [(i, (front[i][1]+front[i][2])/2, front[i][5]) for i in front] if 4 < np.hypot(*(w[1]-p)) < 24)[:3] if True else []
+    for dd_, (i, m_, zt) in cand: WIRES.append([v3(*p, z+6.6), v3(*m_, min(zt-.4, z+6.2))])
+log("poles", len(poles), "wires", len(WIRES), "river lamps", len(LAN2), "sec", len(SEC))
+# ---- 建物まわり ----
+nR = lambda p: RL.distance(Point(p)); flags = 0; nac = 0
+for w_ in WP:
+    i, p0, p1, n_, zl, zh, Lw, lev = flat(w_)
+    if np.isnan(zh) or Lw < 1.6 or style[i][0] in (2, 3, 9): continue
+    m_ = (p0+p1)/2; dr = nR(m_)
+    if dr > 75 or zh-zl < 3: continue
+    t_ = (p1-p0)/Lw; isf = i in front and front[i][1] is p0; zg_ = max(float(ground(*(m_+n_*.8))[0]), zl); h_ = zlib.crc32(b"%d%d" % (i, int(m_[0]*10)))
+    if Lw > 2.6 and style[i][0] != 5: q = p0+t_*.22; prism(q-t_*.045, q+t_*.045, n_, .03, .13, zg_-.2, zh-.1, [3, 10, 4][h_ % 3])                                       # 雨樋
+    if shapely.contains_xy(FOOT, *(m_+n_*.7)): continue
+    nf_ = int(nF[i]); side_ = not isf
+    if style[i][0] in (0, 6, 8, 10, 7) and Lw > 2.4:
+        for f_ in range(nf_):
+            if rs_.random() < (.3 if side_ else .1) and dr < 55 and not (f_ == 0 and shop[i] and not side_):
+                q = p0+t_*(rs_.uniform(.8, max(.9, Lw-.8))); z_ = max(B0[i]+f_*FH[i]+.12, zg_+.05) if f_ else zg_+.05
+                if z_+.8 < zh: prop("ac", q+n_*.22, z_, face_(n_)); nac += 1
+    if style[i][0] in (0, 8) and nf_ >= 3 and Lw > 5 and h_ % 3 == 0:        # 実物に多いバルコニーと鉄柵
+        for f_ in range(1, nf_):
+            z_ = B0[i]+f_*FH[i]; a_, b_ = p0+t_*Lw*.12, p0+t_*Lw*.88; prism(a_, b_, n_, 0, .85, z_-.12, z_+.02, 10); prism(a_, b_, n_, .80, .84, z_+1.0, z_+1.06, 1); prism(a_, b_, n_, .80, .83, z_+.12, z_+.16, 1)
+            for u_ in np.arange(0, Lw*.76, .5): q = a_+t_*u_; prism(q-t_*.012, q+t_*.012, n_, .80, .83, z_, z_+1.0, 1)
+    if isf and shop[i]:
+        zf = zg_; k_ = np.arange(.7, Lw-.5, 1.0); rs_.shuffle(k_)
+        for u_ in k_[:max(1, int(Lw/2.6))]:
+            q = p0+t_*u_; r = rs_.random(); z_ = sz_(q+n_*.6)+.13; col_ = int(rs_.integers(0, 6))
+            if r < .24: prop("flag", q+n_*1.0, z_, face_(t_), col_)
+            elif r < .42: prop("plant", q+n_*.45, z_, rs_.uniform(0, 6))
+            elif r < .60: prop("board", q+n_*.8, z_, face_(n_)+rs_.uniform(-.3, .3), col_)
+            elif r < .74: prop("vend", q+n_*.42, z_, face_(n_), col_)
+            elif r < .92: prop("stall", q+n_*.55, z_, face_(n_), col_)
+            else: prop("bench", q+n_*.5, z_, face_(n_))
+        for u_ in np.arange(.6, Lw-.4, 1.15 if style[i][0] == 7 else 2.3):
+            if rs_.random() < .7: prop("lantern", p0+t_*u_+n_*.55, sz_(p0+t_*u_+n_*.6)+2.62, 0, int(rs_.integers(0, 3)))
+    elif isf and dr < 60 and rs_.random() < .6: prop("plant", p0+t_*rs_.uniform(.5, max(.6, Lw-.5))+n_*.45, zg_+.02, rs_.uniform(0, 6))
+for i in range(nb):              # 屋上の設備
+    if style[i][0] in (0, 1, 6) and area[i] > 45 and nR(cen[i]) < 260 and foot[i].contains(Point(cen[i])):
+        x, y = cen[i]; z_ = bl[i, 3]-.1; h_ = zlib.crc32(b"r%d" % i)
+        if h_ % 3 < 2: post(x, y, z_, z_+2.3, min(3.0, area[i]**.5*.3), 10); post(x+.3, y+.2, z_+2.3, z_+3.5, 1.3, 3)
+        for u_ in range(h_ % 4): q = cen[i]+np.array([2.2+u_*1.1, -1.8]); foot[i].buffer(-.6).contains(Point(q)) and prop("ac", q, z_, 0)
+# ---- 車・小物 ----
+cars = [((27, 27), 'plaza', 1), ((31, 23.5), 'plaza', 1), ((36, 21), 'plaza', 1), ((14, 13), 'plaza', 2)]; far_ = lambda p, m=2.3: RL.distance(Point(p)) > m and TOWER.distance(Point(p)) > 5.5
+for c, d, nn, ex, fd, on_ in SEC:
+    for k in range(12, len(c)-8, 1):
+        if on_[k] and k % 31 == 9:
+            sg = 1 if (k//31) % 2 else -1; q = c[k]+nn[k]*sg*2.15
+            if far_(q, 1.9) and FOOT.distance(Point(q)) > 1.3: prop("car", q, sz_(q)+.02, along(d[k])+(np.pi if sg > 0 else 0), int(rs_.integers(0, 3)), int(rs_.integers(0, 7)))
+for (x, y), _, k in cars:
+    q = np.array([x, y], float)
+    if TOWER.distance(Point(q)) > 5.5 and FOOT.distance(Point(q)) > 1.3 and not DKB.contains(Point(q)): prop("car", q, sz_(q)+.02, .75, 1, 1 if k == 1 else 0)
+for (x, y) in [(-478, -404), (-440, -403), (-398, -392), (-372, -381), (-352, -262), (-347, -240), (-330, -300)]:
+    q = np.array(shapely.ops.nearest_points(ROAD.buffer(-1.4), Point(x, y))[0].coords[0]); s_ = RL.project(Point(q)); t_ = np.array(RL.interpolate(s_+2).coords[0])-np.array(RL.interpolate(max(0, s_-2)).coords[0])
+    if far_(q, 2.0) and FOOT.distance(Point(q)) > 1.1: prop("car", q, sz_(q)+.02, along(t_), int(rs_.integers(0, 3)), int(rs_.integers(0, 7)))
+for p in ((-58, -44), (-59.5, -45.2), (-61, -46.4), (-62.5, -47.6), (18, 3), (19.5, 4.2)): q = np.array(p, float); FOOT.contains(Point(q)) or prop("cone", q, sz_(q)+.02, 0)
+for q in np.linspace(20, RL.length-20, 16):       # マンホール
+    p = np.array(RL.interpolate(q).coords[0])+rs_.uniform(-1.2, 1.2, 2); z_ = sz_(p)+.03; an = np.linspace(0, 2*np.pi, 13)
+    if not dk.contains(Point(p)): paint.append(np.array([[[*p, z_], [p[0]+.33*np.cos(u), p[1]+.33*np.sin(u), z_], [p[0]+.33*np.cos(v_), p[1]+.33*np.sin(v_), z_]] for u, v_ in zip(an[:-1], an[1:])])); paintc.append(np.full((12, 3, 2), [.5, .5]))
+for x, y in ((-172, -88), (-268, -158), (-318, -215), (-345, -262), (-300, -312)): q = np.array(shapely.ops.nearest_points(ROAD.boundary, Point(x, y))[0].coords[0]); FOOT.distance(Point(q)) > .3 and prop("mirror", q, sz_(q), face_(np.array(RL.interpolate(RL.project(Point(q))).coords[0])-q))
+# ---- 川の石と草 ----
+hwz = RegularGridInterpolator((cy, cx), WZ, bounds_error=False, fill_value=None); WN = WATER.intersection(RL.buffer(120)); rocks = []; grass = []
+for l in shapely.get_parts(WN.boundary):
+    for q in np.arange(0, l.length, 1.5):
+        p = np.array(l.interpolate(q).coords[0])
+        if WB.distance(Point(p)) > .5 or dk.contains(Point(p)): continue
+        for _ in range(1 if rs_.random() < .75 else 2):
+            r = p+rs_.normal(0, 1.0, 2); s_ = float(np.clip(rs_.lognormal(-.75, .45), .18, 1.3)); rocks.append([*v3(*r, max(float(hwz((r[1], r[0]))), float(ground(*r)[0]))-.05), round(s_, 2)])
+        if rs_.random() < .8:
+            r = p+rs_.normal(0, 2.2, 2)
+            if not WATER.contains(Point(r)) and not ROAD.contains(Point(r)) and not FOOT.contains(Point(r)): grass.append([*v3(*r, float(ground(*r)[0])-.05), round(float(rs_.uniform(.45, 1.15)), 2)])
+gb = WN.bounds
+for _ in range(500):
+    r = np.array([rs_.uniform(gb[0], gb[2]), rs_.uniform(gb[1], gb[3])])
+    if WN.contains(Point(r)): rocks.append([*v3(*r, float(hwz((r[1], r[0])))-.1), round(float(np.clip(rs_.lognormal(-.5, .4), .3, 1.5)), 2)])
+rs_.shuffle(rocks); rs_.shuffle(grass); PR["rock"] = rocks[:1700]; PR["grass"] = grass[:1700]
+# ---- 植え込みと街路樹 (trees.bin に追記) ----
+extra = []
+for (x, y, h_, col_) in [(-319, -210, 7.5, (70, 96, 40)), (-300, -209, 5.5, (96, 104, 44)), (-309, -228, 4.6, (120, 78, 46)), (-340, -238, 4.5, (84, 110, 50)), (-324, -262, 5.5, (66, 92, 42)), (-330, -276, 4.5, (60, 90, 40))]:
+    if FOOT.distance(Point(x, y)) > .8 and far_((x, y), 2.4): extra.append([x*10, float(ground(x, y)[0])*10, -y*10, h_*10, 60, *col_])
+for w_ in WP:
+    i, p0, p1, n_, zl, zh, Lw, lev = flat(w_)
+    if style[i][0] in (1, 7, 10, 2) and Lw > 4 and 4 < nR((p0+p1)/2) < 45:
+        for u_ in np.arange(.8, Lw-.6, 1.5):
+            q = p0+(p1-p0)*u_/Lw+n_*1.05
+            if rs_.random() < .45 and not RDB.contains(Point(q)) and FOOT.distance(Point(q)) > .5 and not WATER.contains(Point(q)) and far_(q, 2.5): extra.append([q[0]*10, float(ground(*q)[0])*10, -q[1]*10, rs_.uniform(10, 22), rs_.uniform(40, 100), 62, 92, 40])
+np.concatenate([trees, np.array(extra).round().astype(np.int16)]).tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
+surface = _surf0; put("paint", np.concatenate(paint), np.concatenate(paintc)); put("walk", np.concatenate(walk), np.concatenate(walkuv)); json.dump(PR, open(ROOT/"public/props.json", "w")); log("props", {k: len(v) for k, v in PR.items()}, "shrubs", len(extra))

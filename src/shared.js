@@ -25,6 +25,8 @@ export function patch(mat, key, c = {}) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${c.color || ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${c.rough || ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${c.normal || ''}`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined(USE_ENVMAP)&&defined(STANDARD)\n{float l=dot(irradiance,vec3(.3,.59,.11));irradiance=mix(irradiance,mix(vec3(l),irradiance,.4)*vec3(1.04,1.,.93),1.-uNight);}\n#endif`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=${c.spec || '.8'};`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${c.emis || ''}`)
       .replace('#include <tonemapping_fragment>', `{vec3 d=vWP-cameraPosition;float l=length(d);d/=l;float f=1.-exp(-pow(uFogD*l,1.35));
         float s=pow(clamp(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5))*.5+.5,0.,1.),3.);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uFogC,uFogS,s),f);}\n#include <tonemapping_fragment>`)

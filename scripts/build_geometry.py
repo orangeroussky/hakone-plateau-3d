@@ -1,3 +1,4 @@
+from scipy.ndimage import gaussian_filter1d
 """PLATEAU CityGML + OSM + 航空写真 -> 材質別ジオメトリ data/build.npz, public/locations.json, public/scatter.json"""
 import json, heapq, re, time, zlib, numpy as np, shapely, mapbox_earcut as earcut
 from shapely.geometry import Polygon, LineString, Point, box
@@ -58,7 +59,9 @@ WATER = WATER.difference(ROAD.difference(brl).buffer(1.2)).buffer(-.4).buffer(.4
 CX, CY = np.meshgrid(cx, cy); inw = shapely.contains_xy(WATER.buffer(1.0), CX, CY)
 WZ = gaussian_filter(minimum_filter(CZ, 7), 3)+.25
 on = shapely.contains_xy(ROAD.difference(brl).buffer(.8), CX, CY).astype(float)      # 路面の横断方向の傾きをならす
-sw = gaussian_filter(on, 1.6); sz = gaussian_filter(CZ*on, 1.6)/np.maximum(sw, 1e-6); CZ = np.where(on > 0, CZ*.15+sz*.85, CZ)
+for sg_ in (1.6, 2.0): sw = gaussian_filter(on, sg_); sz = gaussian_filter(CZ*on, sg_)/np.maximum(sw, 1e-6); CZ = np.where(on > 0, CZ*.05+sz*.95, CZ)
+rd_, ri_ = distance_transform_edt(on < .5, return_indices=True); rd_ = rd_*CSTEP; rl_ = unary_union([LineString(g) for _, t, g, _ in W if t.get("railway") == "rail"]).buffer(2.5)
+cut = (CX > -14)&(CX < 185)&(CY > 0)&(CY < 135)&(rd_ < 24); CZ = np.where(cut, np.minimum(CZ, CZ[tuple(ri_)]+.12+np.maximum(0, rd_-17)*1.7), CZ)      # 駅前は線路際まで平ら
 CZ[inw] = np.minimum(CZ[inw], WZ[inw]-.55)
 # 外縁を粗い格子へ線形補間し継ぎ目を消す
 k = OSTEP//CSTEP; ocore = LinearNDInterpolator
@@ -138,8 +141,22 @@ for m in ("77", "78", "87", "88"):
             if abs(n[2]) < .3 and Lw > 1: WP.append((len(foot)-1, r[0][ul.argmin(), :2], r[0][ul.argmax(), :2], n[:2]/np.linalg.norm(n[:2]), r[0][:, 2].min(), r[0][:, 2].max(), Lw, r[0][ul < ul.min()+.15, 2].max(), r[0][ul > ul.max()-.15, 2].max()))
             walls.append(t); wuv.append(np.stack([u, t[..., 2]-zb], -1)); wuv2.append(np.broadcast_to([h, min(max(z0+eave-zb, 2.6), 60)/60], t.shape[:2]+(2,)))
         e.clear()
-roofs = np.concatenate(roofs); incore = shapely.contains_xy(corebox, roofs[..., 0].mean(1), roofs[..., 1].mean(1))
-rid = np.concatenate(rid)   # 屋根の書き出しは写真補正後
+# PLATEAUの不正な屋根面(1頂点だけ地面に落ちた三角形)を除き、駅ホームの正面はアーチ壁でふさぐ
+roofs, rid = np.concatenate(roofs), np.concatenate([np.atleast_1d(r) for r in rid]).astype(int); _n = np.cross(roofs[:, 1]-roofs[:, 0], roofs[:, 2]-roofs[:, 0]); _nz = abs(_n[:, 2])/np.maximum(np.linalg.norm(_n, axis=1), 1e-9); _lo = roofs[..., 2].min(1); _hi = roofs[..., 2].max(1); _z0 = np.array([b[2] for b in bl])[rid]
+_bad = (_nz < .5)&(_hi-_lo > 6)&(_lo < _z0+.6)&(np.linalg.norm(_n, axis=1)/2 > 25); _bad |= (_nz < .6)&(_hi-_lo > 8)&(_lo < 0)&(np.hypot(roofs[..., 0].mean(1)-60, roofs[..., 1].mean(1)-60) < 60); log("bad roof faces", int(_bad.sum())); roofs, rid = roofs[~_bad], rid[~_bad]
+incore = shapely.contains_xy(corebox, roofs[..., 0].mean(1), roofs[..., 1].mean(1))   # 屋根の書き出しは写真補正後
+_i = int(np.argmin([np.hypot(b[0]-50.9, b[1]-61.6) for b in bl])); _u = 0
+for _a, _b, _t in (((9.7, 36.1), (45.9, 52.8), 9.6), ((45.9, 52.8), (138, 83.5), 8.5)):
+    _a, _b = np.array(_a), np.array(_b); _L = np.hypot(*(_b-_a)); _n = np.array([(_b-_a)[1], -(_b-_a)[0]])/_L*.2; _a, _b = _a+_n, _b+_n; _z = [ZB[_i]-.6, _t]
+    _q = np.array([[*_a, _z[0]], [*_b, _z[0]], [*_b, _z[1]], [*_a, _z[1]]]); _uv = np.array([[_u, -.6], [_u+_L, -.6], [_u+_L, _z[1]-ZB[_i]], [_u, _z[1]-ZB[_i]]]); _u += _L; _f = np.array([[0, 1, 2], [0, 2, 3]])
+    walls.append(_q[_f]); wuv.append(_uv[_f]); wuv2.append(np.broadcast_to([.31, (bl[_i][3]-ZB[_i])/60], (2, 3, 2))); wuv3.append(np.broadcast_to([(_i+.5)/2048, min(_L, 100)/100], (2, 3, 2)))
+
+# 車道の真上に単独で建つ「建物」(元データの誤りとみられる)は除く
+OVER = [k for k, f in enumerate(foot) if 25 < f.area < 160 and f.intersection(ROAD).area > .92*f.area and bl[k][3]-bl[k][5] > 9]
+for k in OVER:
+    log("removed (on road)", k, foot[k].centroid.coords[0], round(foot[k].area)); foot[k] = foot[k].centroid.buffer(.01); bl[k] = (*bl[k][:4], .01, bl[k][5])
+_kp = [j for j in range(len(walls)) if int(wuv3[j].flat[0]*2048) not in OVER]; walls, wuv, wuv2, wuv3 = ([a_[j] for j in _kp] for a_ in (walls, wuv, wuv2, wuv3)); _kr = ~np.isin(rid, OVER); roofs, rid, incore = roofs[_kr], rid[_kr], incore[_kr]
+WP = [q for q in WP if q[0] not in OVER]
 put("wall", np.concatenate(walls), np.concatenate(wuv), np.concatenate(wuv2), np.concatenate(wuv3)); bl = np.array(bl)
 log("buildings", len(foot), "LOD2", nl2, "基部と地形の差 median/5%/95%", np.percentile(bl[:, 2]-bl[:, 5], [50, 5, 95]).round(2))
 FOOT = unary_union(foot); footc = FOOT.intersection(corebox)
@@ -178,6 +195,9 @@ for (kind, _), ls in chains.items():
         th = .35 if kind in ("footway", "steps", "path", "pedestrian") else .9
         strip(v(a, .07), v(b, .07), deck); strip(v(b, -th), v(a, -th), side); strip(v(a, -th), v(a, .07), side); strip(v(b, .07), v(b, -th), side)
         if kind not in ("rail",):
+            pal_ = 8 if red else 0 if kind not in ("footway", "steps", "path", "pedestrian", "trunk", "motorway") else 3
+            for q, sg in ((a, 1), (b, -1)): balustrade(q, q-nn*sg*.2, z, n, pal_)
+        if False:
             for q, sg in ((a, 1), (b, -1)):       # 高欄
                 qi = q-nn*sg*.18; strip(v(q, 0), v(q, 1.05), side) if sg > 0 else strip(v(q, 1.05), v(q, 0), side)
                 strip(v(q, 1.05), v(qi, 1.05), side) if sg > 0 else strip(v(qi, 1.05), v(q, 1.05), side); strip(v(qi, 1.05), v(qi, 0), side) if sg > 0 else strip(v(qi, 0), v(qi, 1.05), side)
@@ -265,7 +285,7 @@ adj = {}; shapely.prepare(FOOT)
 for i, t, g, nd in W:
     hw = t.get("highway")
     if not hw or hw.startswith("motorway") or hw == "trunk_link" or t.get("access") in ("private", "no") or t.get("foot") == "no": continue
-    f = dict(steps=2.2, trunk=1.15, path=1.5, track=1.6, service=1.25).get(hw, 1)
+    f = dict(steps=2.2, trunk=.6, path=1.6, track=1.6, service=1.5, footway=1.3).get(hw, 1)
     for p, q in zip(g[:-1], g[1:]):
         p, q = tuple(p.round(2)), tuple(q.round(2)); d = np.hypot(p[0]-q[0], p[1]-q[1]); d *= 1+5*FOOT.intersection(LineString([p, q])).length/max(d, .01) if d > .01 and corebox.contains(Point(p)) else 1; adj.setdefault(p, []).append((q, d*f)); adj.setdefault(q, []).append((p, d*f))
 st = Polygon(byid[235933667][2]); goalp = Polygon(byid[1227363441][2])
@@ -290,7 +310,12 @@ while Q:
         if d+w_ < D.get(u, 1e9): D[u] = d+w_; prev[u] = v; heapq.heappush(Q, (d+w_, u))
 path = [Z_]
 while path[-1] != A: path.append(prev[path[-1]])
-R = LineString(path[::-1]); rs = np.arange(0, R.length, 3); RP = np.array([R.interpolate(q).coords[0] for q in rs]+[R.coords[-1]]); RZ = surface(RP[:, 0], RP[:, 1])
+R = LineString(path[::-1]); _ok = unary_union([ROAD, dk.buffer(.1)]).buffer(-.9).difference(unary_union([f for k, f in enumerate(foot) if k not in OVER]).buffer(1.1)); shapely.prepare(_ok)      # 道の外・建物の角に入った点は道の内側へ
+_q = np.array([R.interpolate(q).coords[0] for q in np.arange(0, R.length, 1)]+[R.coords[-1]]); _far = np.arange(len(_q)) < len(_q)-14; _mv = 0
+for _k in np.flatnonzero(_far & (shapely.distance(shapely.points(_q), _ok) > .05)):
+    _p = shapely.ops.nearest_points(_ok, Point(_q[_k]))[0]
+    if _p.distance(Point(_q[_k])) < 9: _q[_k] = _p.coords[0]; _mv += 1
+_s = np.stack([gaussian_filter1d(_q[:, k], 1.5, mode="nearest") for k in (0, 1)], 1); _s[0], _s[-1] = _q[0], _q[-1]; R = LineString(_s); log("route moved", _mv, "length", round(R.length)); rs = np.arange(0, R.length, 3); RP = np.array([R.interpolate(q).coords[0] for q in rs]+[R.coords[-1]]); RZ = surface(RP[:, 0], RP[:, 1])
 log("route m", R.length, "start", A, "goal road", Z_, "inside bldg pts", [tuple(p.round()) for p in RP[shapely.contains_xy(FOOT, RP[:, 0], RP[:, 1])]])
 
 # ---------- 街灯・提灯 ----------
@@ -304,17 +329,28 @@ for i, t, g, nd in W:
             p, p2 = np.array(l.interpolate(q).coords[0]), np.array(l.interpolate(q+.5).coords[0]); d = p2-p
             if np.hypot(*d) < .1: continue
             nrm = np.array([-d[1], d[0]])/np.hypot(*d)*(1 if kk%2 else -1); lamps.append(np.append(p+nrm*(width[hw]/2+.35), np.arctan2(-nrm[1], -nrm[0])))
-lamps = np.array(lamps); pt = shapely.points(lamps[:, :2]); m = (shapely.distance(pt, FOOT) > .5)&(shapely.distance(pt, FOOT) < 28)&~shapely.contains_xy(WATER, lamps[:, 0], lamps[:, 1])&~shapely.contains_xy(dk, lamps[:, 0], lamps[:, 1]); lamps = lamps[m]
+def offroad(p, nrm, gap=.3, far=11):      # 車道に立たないよう外へずらす
+    for s in np.arange(0, far, .3):
+        q = Point(p+nrm*s)
+        if ROAD.distance(q) > gap: return p+nrm*s
+    return None
+_l = []
+for l in lamps:
+    q = offroad(l[:2], -np.array([np.cos(l[2]), np.sin(l[2])]))
+    if q is not None: _l.append([*q, l[2]])
+for k_, q in enumerate(np.arange(6, 300, 24)):      # 駅前通りは歩道の上に街灯を両側交互に
+    p, p2 = np.array(R.interpolate(q).coords[0]), np.array(R.interpolate(q+1).coords[0]); d = p2-p; nr = np.array([-d[1], d[0]])/np.hypot(*d)*(1 if k_ % 2 else -1); _l.append([*(p+nr*3.9), np.arctan2(-nr[1], -nr[0])])
+lamps = np.array(_l); pt = shapely.points(lamps[:, :2]); m = (shapely.distance(pt, FOOT) > .5)&(shapely.distance(pt, FOOT) < 28)&~shapely.contains_xy(WATER, lamps[:, 0], lamps[:, 1])&~shapely.contains_xy(dk, lamps[:, 0], lamps[:, 1]); lamps = lamps[m]
 keep = []
 for l in lamps:
     if all((l[0]-q[0])**2+(l[1]-q[1])**2 > 14**2 for q in keep): keep.append(l)
 lamps = np.array(keep); lz = ground(lamps[:, 0], lamps[:, 1])
 lan = []
-for q in np.arange(max(0, R.length-130), R.length-1, 9):     # 宿の手前は低い行灯
+for q in np.arange(max(0, R.length-120), R.length-1, 18):     # 宿の手前は低い行灯
     p, p2 = np.array(R.interpolate(q).coords[0]), np.array(R.interpolate(q+.5).coords[0]); d = (p2-p)/np.hypot(*(p2-p))
-    for sg in (1, -1):
-        r = p+np.array([-d[1], d[0]])*sg*2.6
-        if not FOOT.contains(Point(r)): lan.append(r)
+    for sg in (1,):
+        r = offroad(p+np.array([-d[1], d[0]])*sg*2.5, np.array([-d[1], d[0]])*sg, .25)
+        if r is not None and not FOOT.contains(Point(r)): lan.append(r)
 for q in np.arange(0, goalp.exterior.length, 6.5):
     r = np.array(goalp.buffer(1.2).exterior.interpolate(q).coords[0])
     if not FOOT.contains(Point(r)): lan.append(r)
@@ -336,4 +372,5 @@ loc = dict(crs="origin=station front; x=east, y=up, z=south; 1 unit = 1 m", orig
 exec(open(ROOT/'scripts/details.py', encoding='utf-8').read().split('#==PART2')[1])
 json.dump(loc, open(ROOT/"public/locations.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 json.dump(dict(lamps=[v3(l[0], l[1], z)+[round(float(l[2]), 2)] for l, z in zip(lamps, lz)], lanterns=[v3(*l, z) for l, z in zip(lan, laz)], buildings=[[round(float(q), 1) for q in (b[0], b[2], -b[1], b[3])] for b in bl if corebox.contains(Point(b[:2]))]), open(ROOT/"public/scatter.json", "w"))
+exec(open(ROOT/"scripts/route_check.py", encoding="utf-8").read())
 np.savez(DATA/"build.npz", **OUT); print({k: loc[k] for k in ("origin", "start", "goal", "routeLength")}); print("goal bldg match dist", np.hypot(bl[gi, 0]-gc.x, bl[gi, 1]-gc.y))

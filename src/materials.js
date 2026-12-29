@@ -11,17 +11,21 @@ export function buildMaterials(src) {
       vec4 n1=nz(vWP.xz*.021),n2=nz(vWP.xz*.23),n3=nz(vWP.xz*1.7);
       float det=.62+.76*mix(n1.r,n2.g,.6);det*=mix(1.,.55+.9*n3.g,near);
       vec3 grass=mix(vec3(.035,.06,.016),vec3(.10,.135,.04),n2.r)*(.6+.8*n3.r);vec3 soil=mix(vec3(.13,.115,.095),vec3(.2,.19,.165),n2.g);
-      pc=mix(pc,mix(soil,grass,gr),near*.6);diffuseColor.rgb=pc*det;`,
+      pc=mix(pc,mix(soil,grass,gr),near*.6);{vec3 g0=normalize(cross(dFdx(vWP),dFdy(vWP)));float b0=texture2D(uLight,clamp((vWP.xz-vec2(-852.,-348.))/vec2(1200.,1152.),0.,1.)).g,pv=smoothstep(.22,.45,b0)*smoothstep(.95,.985,abs(g0.y))*(1.-gr*.85);pc=mix(pc,vec3(.185,.18,.168)*(.88+.24*n2.g),pv);det=mix(det,.8+.4*n3.g,pv*.8);}diffuseColor.rgb=pc*det;{vec3 gn=normalize(cross(dFdx(vWP),dFdy(vWP)));vec2 q=(vWP.xz-vec2(-852.,-348.))/vec2(1200.,1152.);float bu=texture2D(uLight,clamp(q,0.,1.)).g,wl=smoothstep(.84,.72,abs(gn.y))*smoothstep(.12,.4,bu);if(wl>.01){vec2 s=vec2(dot(vWP.xz,normalize(vec2(-gn.z,gn.x)+1e-4)),vWP.y)*vec2(2.1,2.5);float rw=floor(s.y);s.x+=mod(rw,2.)*.5+.2*sin(rw*7.);vec2 c=floor(s),w=abs(fract(s)-.5);float j=smoothstep(.5,.36,max(w.x,w.y))*.75+.25;vec3 st=mix(vec3(.10,.10,.09),vec3(.26,.25,.225),h21(c))*(.6+.7*n3.g);st=mix(st,vec3(.045,.07,.025),smoothstep(.5,.75,n2.r)*.6);diffuseColor.rgb=mix(diffuseColor.rgb,st*mix(1.,j,near),wl);}}`,
     normal: bump('.35', '1.1*exp(-length(vWP-cameraPosition)*.012)'), emis: 'totalEmissiveRadiance+=(diffuseColor.rgb+.015)*lampGlow(0.)*1.7;'
   });
   M.terrain_core = ground('terrain_core'); M.terrain_outer = ground('terrain_outer');
   M.road_asphalt = patch(std({ color: 0xffffff, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'road', {
     color: `vec4 a=nz(vWP.xz*.018),b=nz(vWP.xz*.9),c=nz(vWP.xz*3.1);float nr=exp(-length(vWP-cameraPosition)*.05);
-      vec3 as=mix(vec3(.055,.056,.06),vec3(.105,.105,.103),a.r);as*=mix(1.,.6+.8*c.g,nr);
-      float crack=smoothstep(.035,.0,abs(nz(vWP.xz*.045).g-.5))*.35*nr;float patchy=smoothstep(.58,.62,nz(vWP.xz*.011+.3).r);as=mix(as,as*.72,patchy)*(1.-crack);diffuseColor.rgb=as;`,
-    rough: 'roughnessFactor=mix(.72,.97,nz(vWP.xz*.06).r);', normal: bump('2.2', '.55*exp(-length(vWP-cameraPosition)*.06)'),
+      vec3 as=mix(vec3(.066,.066,.068),vec3(.094,.093,.09),a.r);as*=mix(1.,.72+.56*c.g,nr)*(.93+.14*h21(floor(vWP.xz*90.))*nr);
+      float crack=smoothstep(.012,.0,abs(nz(vWP.xz*.021).g-.5))*.22*nr;float patchy=smoothstep(.58,.62,nz(vWP.xz*.011+.3).r);as=mix(as,as*.8,patchy)*(1.-crack);diffuseColor.rgb=as;`,
+    rough: 'roughnessFactor=.93;', normal: bump('2.2', '.55*exp(-length(vWP-cameraPosition)*.06)'),
     emis: 'totalEmissiveRadiance+=(diffuseColor.rgb+.02)*lampGlow(0.)*2.6;'
   });
+  M.road_paint = patch(std({ roughness: .75, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 'paint', { vPars: 'varying vec2 vD;', vert: 'vD=uv;', pars: 'varying vec2 vD;', color: `float wr=nz(vWP.xz*.8).g*.6+nz(vWP.xz*.09).r*.4;if(vD.x>.3&&vD.x<.7)diffuseColor.rgb=vec3(.07,.068,.064)*(.6+.8*step(.5,fract(vWP.x*9.))*step(.5,fract(vWP.z*9.)));else{if(wr<.27)discard;diffuseColor.rgb=mix(vec3(.62,.62,.59),vec3(.66,.28,.03),step(.7,vD.x))*(.62+.5*wr);}`, emis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampGlow(0.)*1.5;' });
+  M.sidewalk = patch(std({ roughness: .86, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 'walk', { vPars: 'varying vec2 vD;', vert: 'vD=uv;', pars: 'varying vec2 vD;', color: `float U0=vD.x,v=1.-vD.y,nr=exp(-length(vWP-cameraPosition)*.05);vec4 a=nz(vWP.xz*.4),b=nz(vWP.xz*2.6);vec3 k;
+      if(U0>4000.){k=vec3(.29,.285,.27)*(.75+.4*a.g);}else{bool riv=U0>1000.;float u=mod(U0,2000.)*.5;vec2 s=riv?vec2(u/.6,v/.3):vec2(u/.3,v/.3);if(riv)s.x+=mod(floor(s.y),2.)*.5;vec2 c=floor(s),w=abs(fract(s)-.5);vec2 px=fwidth(s);float j=smoothstep(.5,.5-max(.035,px.x),w.x)*smoothstep(.5,.5-max(.035,px.y),w.y);float r=h21(c);
+      k=riv?mix(vec3(.20,.195,.185),vec3(.30,.285,.265),r):mix(vec3(.36,.27,.185),vec3(.46,.37,.27),r*.8+.2*step(.5,fract((c.x+c.y)*.25)));if(!riv&&v<.42&&v>.12)k=mix(k,vec3(.55,.38,.06),.0);k*=mix(.8,mix(.5,1.,j),nr)*(.8+.3*a.g)*(.9+.2*b.g);if(v<.14)k=vec3(.33,.325,.31)*(.8+.3*a.g)*(1.-.4*step(fract(u/2.),.02));}diffuseColor.rgb=k;`, rough: 'roughnessFactor=.62+.3*a.r;', emis: 'totalEmissiveRadiance+=(diffuseColor.rgb+.01)*lampGlow(0.)*2.2;' });
   M.bridge_deck = M.road_asphalt.clone(); patch(M.bridge_deck, 'road2', { color: 'vec4 a=nz(vWP.xz*.05),b=nz(vWP.xz*2.);diffuseColor.rgb=mix(vec3(.075),vec3(.13,.128,.122),a.r)*(.75+.5*b.g);', emis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampGlow(0.)*4.;' });
   M.bridge_concrete = patch(std({ roughness: .86, side: THREE.DoubleSide }), 'conc', { color: 'vec4 a=nz(vWP.xy*.12+vWP.z*.12);diffuseColor.rgb=mix(vec3(.26,.25,.23),vec3(.44,.43,.4),a.r)*(.8+.4*a.g);', emis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampGlow(0.)*1.4;' });
   M.rail_ballast = patch(std({ roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 'ballast', { color: 'vec4 a=nz(vWP.xz*2.4);diffuseColor.rgb=mix(vec3(.09,.075,.06),vec3(.27,.24,.21),a.g);', normal: bump('2.4', '1.3') });
@@ -38,6 +42,7 @@ export function buildMaterials(src) {
     vPars: 'attribute vec2 uv1;attribute vec2 uv2;varying vec2 vW;varying vec4 vH;', vert: 'vW=vec2(uv.x,1.-uv.y);vH=vec4(uv1.x,(1.-uv1.y)*60.,uv2.x*2048.,(1.-uv2.y)*100.);',
     pars: `varying vec2 vW;varying vec4 vH;uniform highp sampler2D uFac;float gWin,gLit,gGloss;vec3 gWarm;
       float box(vec2 f,vec4 r,vec2 a){vec2 s=smoothstep(r.xy-a,r.xy+a,f)*(1.-smoothstep(r.zw-a,r.zw+a,f));return s.x*s.y;}
+      vec3 goods(float c){return c<.36?vec3(.72,.65,.5):c<.58?vec3(.46,.31,.17):c<.70?vec3(.46,.09,.06):c<.78?vec3(.15,.23,.11):c<.85?vec3(.10,.14,.24):vec3(.62,.44,.15);}
       float ln(float x,float w,float a){float d=abs(fract(x-.5)-.5);return (1.-smoothstep(w,w+a,d))*clamp(w*2./max(a,1e-4)+.3,0.,1.);}`,
     color: `int bi=int(vH.z)*2;vec4 A=texelFetch(uFac,ivec2(bi%64,bi/64),0),B=texelFetch(uFac,ivec2((bi+1)%64,(bi+1)/64),0);int S=int(A.a+.5);bool isShop=B.a>.5;
       vec3 pal=A.rgb,acc=B.rgb;float h=vH.x,ev=max(vH.y,2.6),L=max(vH.w,.5);float nF=max(1.,floor(ev/3.05+.3)),fh=ev/nF;
@@ -59,44 +64,49 @@ export function buildMaterials(src) {
       else if(S==10){float j=ln(vW.y/.23,.03,pxv/.23);pal*=1.-.3*j*(1.-smoothstep(.06,.2,pxv));rc=gf?vec4(.22,.1,.78,.8):vec4(.26,.34,.74,.78);ex=step(.38,r1);fr=mix(vec3(.45),vec3(.05,.045,.04),step(.4,fract(h*3.3)));pal=mix(pal,pal*vec3(.72,.66,.6),step(.6,fract(h*9.1))*step(vW.y,fh));}
       if(shopf&&S!=2&&S!=4){rc=vec4(.03,.02,.97,.8);ex=1.;pane=S==7?4.:3.;fr=S==7?acc:vec3(.1,.09,.08);}
       if(L<1.5)ex=0.;ex*=top;float win,frm,arch=0.;
+      vec3 V=normalize(vWP-cameraPosition),dpx=dFdx(vWP),dpy=dFdy(vWP),N0=normalize(cross(dpx,dpy)),T=normalize(cross(dpy,N0)*dFdx(vW.x)+cross(N0,dpx)*dFdy(vW.x)+1e-9);float Vn=max(-dot(V,N0),.09),Vx=dot(V,T)/Vn,Vy=V.y/Vn,dep=(shopf?.32:S==7?.06:S==2?.08:.15)*(1.-far);vec2 pf=f+vec2(Vx/cw,Vy/fh)*dep;
       if(S==9){float x=f.x*2.-1.,y=vW.y,lim=1.1+(ev-2.6)*sqrt(max(0.,1.-x*x));arch=smoothstep(lim+pxv,lim-pxv,y)*step(.9,y)*step(4.,L);win=0.;frm=0.;pal*=.8+.2*abs(fract(vW.x/.2)*2.-1.);pal=mix(pal,vec3(.8),(1.-smoothstep(.22,.22+pxv,abs(y-lim)))*step(.9,y));
         vec3 in_=vec3(.035,.033,.03);float tr=step(1.1,y)*step(y,3.6);in_=mix(in_,vec3(.62,.6,.56),tr);in_=mix(in_,vec3(.42,.05,.03),tr*step(1.5,y)*step(y,1.75));in_=mix(in_,vec3(.03,.04,.05),step(2.2,y)*step(y,2.95)*step(.1,fract(vW.x/2.)));pal=mix(pal,in_,arch);}
       else{win=box(f,rc,aa)*ex;frm=box(f,rc+vec4(-.03,-.022,.03,.022),aa)*ex;}
-      float px=(f.x-rc.x)/max(rc.z-rc.x,.01),py=(f.y-rc.y)/max(rc.w-rc.y,.01),apx=aa.x/max(rc.z-rc.x,.01),apy=aa.y/max(rc.w-rc.y,.01);float mul=ln(px*pane,.018*pane,apx*pane);
+      float jam=win*(1.-box(pf,rc,aa));float px=(pf.x-rc.x)/max(rc.z-rc.x,.01),py=(pf.y-rc.y)/max(rc.w-rc.y,.01),apx=aa.x/max(rc.z-rc.x,.01),apy=aa.y/max(rc.w-rc.y,.01);float mul=ln(px*pane,.018*pane,apx*pane);
       float ku=0.;if(S==2&&!gf||S==7&&!shopf){float kx=S==2?9.:6.,ky=S==2?6.:4.;ku=max(ln(px*kx,.075,apx*kx),ln(py*ky,.075,apy*ky));ku=mix(ku,.3,smoothstep(.15,.5,apx*kx));mul=max(mul,ku);if(S==2)mul=max(mul,ln(px*3.,.05,apx*3.));}
       if(S==2&&gf){ku=max(ln(px*7.,.06,apx*7.),ln(py*7.,.06,apy*7.));mul=max(mul,mix(ku,.25,smoothstep(.2,.6,apx*7.)));}
       float cov=(rc.z-rc.x)*(rc.w-rc.y);win=mix(win*(1.-mul*.92),cov*.8*ex,far);frm=mix(frm,cov*ex,far);
       float cur=max(step(px,.12+.3*fract(r1*7.)),step(1.-.12-.3*fract(r2*5.),px))*step(.35,r2);float rev=max(1.-smoothstep(.0,.1,1.-py),(1.-smoothstep(.0,.05,px))*.7); // カーテンと、窓の奥行きの影
       vec3 glass=mix(vec3(.03,.04,.046),vec3(.36,.345,.31)*(.8+.2*sin(px*60.)),cur*(shopf?0.:.75));if(S==2||S==7&&!shopf)glass=vec3(.16,.175,.17);
-      if(shopf){vec2 q=vec2(vW.x*2.6,vW.y*3.2);float c=h21(floor(q)+h*50.);glass=mix(vec3(.045,.038,.03),mix(vec3(.45,.3,.14),vec3(.5,.12,.07),step(.6,c))*(.4+.9*c),step(.35,c)*step(vW.y,1.5)*nr);}
-      glass*=1.-.62*rev*(1.-far);
+      if(shopf){float rw=L/ceil(L/6.5),rx=mod(vW.x,rw),yy=vW.y,tb=3.4,tc=Vy>0.?(2.72-yy)/Vy:1e3,tf=Vy<0.?-yy/Vy:1e3,ts=Vx>0.?(rw-rx)/Vx:Vx<0.?-rx/Vx:1e3,t=min(min(tb,ts),min(tc,tf));vec3 q=vec3(rx+Vx*t,yy+Vy*t,t);float rid=floor(vW.x/rw)+h*91.;vec3 wl=mix(vec3(.50,.40,.27),vec3(.55,.53,.48),step(.5,fract(rid*.77)));
+        if(t==tf)glass=vec3(.30,.23,.16)*(.8+.3*step(.5,fract(q.x*1.6))*step(.5,fract(q.z*1.6)));else if(t==tc)glass=mix(vec3(.42,.38,.32),vec3(1.7,1.5,1.15),step(abs(fract(q.x*.55)-.5),.09)*step(.2,fract(q.z*.9)));
+        else{vec2 s=vec2((t==tb?q.x:q.z)*mix(2.6,5.,fract(rid*.37)),q.y*2.5);float c=h21(floor(s)+rid);vec3 gd=goods(c)*(.6+.6*h21(floor(s)+3.7))*(1.+.7*step(abs(fract(s.x)-.5),.22)*step(abs(fract(s.y)-.25),.09));float pl=S==4||S==5||fract(rid*2.31)<.5?1.:0.;if(pl>.5&&t==tb){vec2 w=vec2(fract(q.x*.8),(q.y-1.75)/.42);float fr_=step(abs(w.x-.5),.36)*step(abs(w.y),1.);glass=mix(wl*1.15,mix(goods(h21(vec2(floor(q.x*.8),rid))),vec3(.75,.7,.58),step(abs(w.x-.5),.28)*step(abs(w.y),.8)*step(.35,fract(w.y*4.))),fr_);}else{float bx=step(.08,fract(s.x))*step(fract(s.y),.45+.4*c)*step(q.y,2.1);glass=mix(wl*(.35+.3*q.y),mix(vec3(.13,.09,.06),gd,bx),step(q.y,2.15));}glass*=mix(1.,.62,t/tb);}
+        for(int i=0;i<2;i++){float tk=i==0?.55:1.7,hc=i==0?.86:1.15;vec2 k=vec2(rx+Vx*tk,yy+Vy*tk);if(tk<t&&k.x>.3&&k.x<rw-(i==0?1.5:.4)&&k.y<hc){float top_=smoothstep(hc-.26,hc-.24,k.y);vec2 s=vec2(k.x*(i==0?8.:6.),floor(k.y*7.));float c=h21(floor(s)+rid+float(i)*9.);vec3 gd=goods(c)*(.8+.4*c);glass=mix(mix(vec3(.24,.16,.10),vec3(.55,.5,.42),step(.5,fract(rid*1.3))),gd*step(.1,fract(s.x)),top_)*(i==0?1.:.75);break;}}
+        glass*=.55;float nor=step(.45,fract(h*37.))*step(1.95,vW.y)*step(vW.y,2.42)*step(.03,abs(fract(vW.x/.42)-.5)*2.*.42);vec3 nc_=mix(vec3(.035,.055,.13),vec3(.55,.52,.45),step(.55,fract(h*23.)));glass=mix(glass,nc_*(.8+.25*sin(vW.x*30.)),nor*(1.-far));}
+      glass*=1.-(shopf?.15:.45)*rev*(1.-far);
       float stain=smoothstep(.52,.85,nz(vec2(vW.x*.42+h,vW.y*.025)).r)*smoothstep(.0,.5,vW.y/ev);
       pal*=(.84+.26*n.r)*mix(1.,.9+.2*n2.g,nr)*(1.-.24*exp(-max(vW.y,0.)*1.1));if(S!=2&&S!=3&&S!=5&&S!=9)pal*=1.-.24*stain;
       pal*=1.-.16*(1.-smoothstep(.0,.02+aa.y,f.y))*step(.5,id.y)*(1.-far)*(S==0||S==10?1.:0.);
-      diffuseColor.rgb=mix(mix(pal,fr,frm*.92),glass,win);gWin=win*(1.-cur*.6);gGloss=S==5||S==6?.55:.86;
+      vec3 jc=pal*(pf.y>rc.w?.28:pf.y<rc.y?.95:.5);diffuseColor.rgb=mix(mix(pal,fr,frm*.92),glass,win);diffuseColor.rgb=mix(diffuseColor.rgb,jc,jam);win*=1.-jam;gWin=win*(1.-cur*.6);gGloss=S==5||S==6?.55:.86;
       float ratio=S==2?.93:(shopf?min(1.,uLit*1.7):S==1?min(1.,uLit*1.15):S==10?uLit*.8:uLit);float on=mix(step(r2,ratio)*smoothstep(r1*.75,r1*.75+.2,uNight),ratio*uNight,far);
-      gLit=on*win;vec3 wc=S==2?vec3(1.,.60,.17):mix(vec3(1.,.42,.12),vec3(1.,.66,.33),fract(r2*7.3));gWarm=wc*(.55+.7*fract(r1*5.1))*(S==2?1.05:1.)*(cur>.5?.75:1.)*(shopf?1.25*(.5+glass.r*2.2):1.)*(.8+.35*py);
+      gLit=on*win;vec3 wc=S==2?vec3(1.,.60,.17):mix(vec3(1.,.42,.12),vec3(1.,.66,.33),fract(r2*7.3));gWarm=wc*(.55+.7*fract(r1*5.1))*(S==2?1.05:1.)*(cur>.5?.75:1.)*(shopf?1.7:1.)*(.8+.35*py);
       if(S==9)gWarm=vec3(1.,.75,.45)*.6;if(S==9)gLit=arch*uNight*(.35+.65*step(2.2,vW.y)*step(vW.y,2.95));if(S==2){gWarm+=0.;}`,
     rough: 'roughnessFactor=mix(gGloss,.08,gWin*(1.-.6*step(.6,gLit)));',
-    emis: 'totalEmissiveRadiance+=gWarm*gLit*.85+diffuseColor.rgb*lampGlow(vW.y)*1.15;if(S==2)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.55,.2)*uNight*.5*(1.-gWin);if(S==3)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.6,.28)*uNight*.55*smoothstep(ev*.35,ev,vW.y)*(1.-gWin);if(shopf)totalEmissiveRadiance+=glass*gWin*.12*(1.-uNight);'
+    emis: 'totalEmissiveRadiance+=(shopf?gWarm*glass*3.2:gWarm)*gLit*.85+diffuseColor.rgb*lampGlow(vW.y)*1.15;if(S==2)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.55,.2)*uNight*.5*(1.-gWin);if(S==3)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.6,.28)*uNight*.55*smoothstep(ev*.35,ev,vW.y)*(1.-gWin);if(shopf)totalEmissiveRadiance+=glass*gWin*.55*(1.-uNight);'
   });
   // 手すり・ひさし・歩道橋など立体部材 (uv.x=色番号)
   M.detail_parts = patch(std({ roughness: .7, side: THREE.DoubleSide }), 'detail', {
     vPars: 'varying vec2 vD;', vert: 'vD=uv;', pars: 'varying vec2 vD;int pI;float ln2(float x){return 1.-smoothstep(.03,.07,abs(fract(x-.5)-.5));}',
-    color: `pI=int(vD.x*32.);vec3 C[17]=vec3[17](vec3(.60,.53,.40),vec3(.022,.021,.02),vec3(.27,.15,.075),vec3(.62,.61,.58),vec3(.085,.06,.045),vec3(.07,.10,.11),vec3(.045,.13,.30),vec3(.012,.15,.10),vec3(.40,.035,.03),vec3(.075,.06,.052),vec3(.36,.35,.33),vec3(.55,.20,.05),vec3(.6,.5,.36),vec3(.20,.205,.21),vec3(.52,.42,.29),vec3(.10,.095,.085),vec3(.8,.7,.5));
-      vec3 dc=pow(C[clamp(pI,0,16)],vec3(1.25));float du=vWP.x*.71+vWP.z*.71,dn=exp(-length(vWP-cameraPosition)*.03);vec4 a=nz(vec2(vWP.x+vWP.y*.6,vWP.z+vWP.y*.6)*.35);dc*=.78+.44*a.g;
+    color: `pI=int(vD.x*32.);float du0=vWP.x*.71+vWP.z*.71;vec3 C[17]=vec3[17](vec3(.60,.53,.40),vec3(.022,.021,.02),vec3(.27,.15,.075),vec3(.62,.61,.58),vec3(.085,.06,.045),vec3(.07,.10,.11),vec3(.045,.13,.30),vec3(.012,.15,.10),vec3(.40,.035,.03),vec3(.075,.06,.052),vec3(.36,.35,.33),vec3(.55,.20,.05),vec3(.6,.5,.36),vec3(.20,.205,.21),vec3(.52,.42,.29),vec3(.10,.095,.085),vec3(.8,.7,.5));
+      vec3 dc=pI==20?vec3(.085,.06,.045)*(.6+.8*step(.12,fract(vWP.y*7.))*nz(vec2(du0*.3,vWP.y*2.)).g*1.3):pI==21?vec3(.018,.024,.027):pI==19?vec3(.15,.05,.034)*(.75+.4*step(.15,fract(du0*3.4))):pI==18?vec3(.055,.036,.024)*(.35+1.5*step(.45,fract((vWP.x*.72+vWP.z*.69)*5.))):pow(C[clamp(pI,0,16)],vec3(1.25));float du=vWP.x*.71+vWP.z*.71,dn=exp(-length(vWP-cameraPosition)*.03);vec4 a=nz(vec2(vWP.x+vWP.y*.6,vWP.z+vWP.y*.6)*.35);dc*=.78+.44*a.g;
       if(pI==1)dc*=mix(1.,.45+1.6*step(.5,fract(du*7.)),dn);if(pI==2)dc*=mix(1.,.7+.5*step(.18,fract(vWP.y*6.)),dn);if(pI==6||pI==13)dc*=mix(1.,.82+.3*step(.12,fract(du*2.2)),dn);if(pI==12&&distance(vWP.xz,uGoal.xz)<34.){float bx=du*1.4/.5,by=vWP.y/.22;dc*=1.-.3*max(ln2(bx+mod(floor(by),2.)*.5),ln2(by));}diffuseColor.rgb=dc;`,
-    rough: 'roughnessFactor=pI==5?.12:pI==13||pI==6?.72:pI==4?.5:.78;',
+    rough: 'roughnessFactor=pI==5||pI==21?.12:pI==13||pI==6?.72:pI==4?.5:.78;',
     emis: `totalEmissiveRadiance+=diffuseColor.rgb*lampGlow(2.)*1.3;if(pI==12)totalEmissiveRadiance+=vec3(1.,.62,.28)*uNight*(distance(vWP.xz,uGoal.xz)<34.?dc*1.5:vec3(.32));if(pI==16)totalEmissiveRadiance+=vec3(1.,.72,.34)*(uNight*1.5+.12);
       if(distance(vWP.xz,uGoal.xz)<34.&&(pI<3||pI==15))totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.6,.22)*uNight*.6;`
   });
   M.glass_rail = std({ color: '#6fa3a0', roughness: .06, transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false });
-  M.water = patch(std({ roughness: .1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'water', {
+  M.water = patch(std({ envMapIntensity: .5, roughness: .1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'water', {
     color: `vec2 fl=vec2(.05,.022)*uTime;vec4 w1=nz(vWP.xz*.09-fl),w2=nz(vWP.xz*.31-fl*2.3+.4);vec3 gn=normalize(cross(dFdx(vWP),dFdy(vWP)));if(gn.y<0.)gn=-gn;
-      vec4 r0=nz(vWP.xz*.024),r1=nz(vWP.xz*.17+.2);rock=smoothstep(.60,.66,r1.r*.62+r0.r*.42+r1.g*.06);
-      float foam=smoothstep(.66,.86,w2.g*.6+w1.r*.42+smoothstep(.03,.2,1.-gn.y)*.38+smoothstep(.54,.62,r1.r*.62+r0.r*.42+r1.g*.06)*.22)*(1.-rock);
+      vec4 r0=nz(vWP.xz*.024),r1=nz(vWP.xz*.17+.2);rock=smoothstep(.66,.71,r1.r*.62+r0.r*.42+r1.g*.06);
+      float foam=.32*smoothstep(.84,1.02,w2.g*.6+w1.r*.42+smoothstep(.03,.2,1.-gn.y)*.38+smoothstep(.61,.68,r1.r*.62+r0.r*.42+r1.g*.06)*.22)*(1.-rock);
       diffuseColor.rgb=mix(mix(vec3(.010,.022,.019),vec3(.030,.048,.036),w1.r),vec3(.5,.55,.55),foam*.7);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.10,.095),vec3(.30,.29,.27),nz(vWP.xz*.8).g),rock);`,
-    pars: 'float rock;', rough: 'roughnessFactor=mix(mix(.09,.65,foam),.95,rock);', normal: 'vec2 wg=mix((w1.ba-.5)*.55+(w2.ba-.5)*.75,(nz(vWP.xz*.17+.2).ba-.5)*3.,rock);normal=normalize(normal+(viewMatrix*vec4(-wg.x,0.,-wg.y,0.)).xyz);',
+    pars: 'float rock;', spec: '.3', rough: 'roughnessFactor=mix(mix(.09,.65,foam),.95,rock);', normal: 'vec2 wg=mix((w1.ba-.5)*.55+(w2.ba-.5)*.75,(nz(vWP.xz*.17+.2).ba-.5)*3.,rock);normal=normalize(normal+(viewMatrix*vec4(-wg.x,0.,-wg.y,0.)).xyz);',
     emis: 'totalEmissiveRadiance+=vec3(1.,.5,.2)*lampGlow(0.)*.05*(.4+w2.g);'
   });
   return M;
