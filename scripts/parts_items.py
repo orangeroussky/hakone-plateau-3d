@@ -89,4 +89,21 @@ def lamp2(hi):
         M = Matrix.Translation((x, 0, 4.2)); p.cyl((x, 0, 4.62), (x, 0, 4.9), .016, C, 3, 5); p.lathe([(.11, 0), (.16, .36)], "#e6ead9", 9, 6, M); p.lathe([(.25, .34), (.24, .38), (.09, .47), (.05, .5), (0, .52)], C, 3, 6, M); p.lathe([(0, -.05), (.06, -.04), (.125, 0), (.125, .02)], C, 3, 6, M)
         if hi: [p.cyl(M @ Vector((.115*math.cos(a), .115*math.sin(a), 0)), M @ Vector((.168*math.cos(a), .168*math.sin(a), .36)), .011, C, 3, 5) for a in np.arange(6)*math.pi/3]
     return p
-JOBS = dict(vend=vend, ac=ac, vent=vent, meter=meter, manhole=manhole, tank=tank, antenna=antenna, duct=duct, guide=guide, hydrant=hydrant, postbox=postbox, rrail=rrail, lamp2=lamp2)
+def bfence(hi):
+    """国道1号の川沿いの柵(2m): 焦茶の角柱と縦格子(Mapillaryの写真で確認)"""
+    from parts_bridge import beam
+    p = Part(); C, D = "#4a2a22", "#3c221c"; b = .008 if hi else 0; p.box((.05, 0, .55), (.09, .09, 1.1), C, 14, b); beam(p, (0, 0, 1.06), (2.01, 0, 1.06), .07, .06, C, 14, b); beam(p, (0, 0, .14), (2.01, 0, .14), .045, .045, D, 0); beam(p, (0, 0, .9), (2.01, 0, .9), .04, .035, D, 0)
+    for x in np.arange(.19, 1.98, .125 if hi else .25): p.box((x, 0, .52), (.022 if hi else .035, .022, .76), D, 0)
+    return p
+def redrail(hi):
+    """石段の赤茶の手すり(2m)"""
+    from parts_bridge import beam
+    p = Part(); C = "#8a3226"; n = 9 if hi else 5
+    for h, r in ((.92, .03), (.5, .02)): p.cyl((0, 0, h), (2.01, 0, h), r, C, 14, n)
+    p.cyl((.04, 0, -.1), (.04, 0, .92), .026, C, 14, n); return p
+def bollard(hi):
+    p = Part(); p.lathe([(.075, 0), (.075, .78), (.06, .84), (0, .86)], "#b9b7af", 10, 14 if hi else 7); p.lathe([(.078, .62), (.078, .70)], "#6e3a2c", 3, 14 if hi else 7); return p
+def lamp3(hi):
+    """国道・三枚橋の街灯: 焦茶の角柱と箱形の灯具(Mapillaryの写真で確認)"""
+    p = Part(); C = "#3a2c28"; b = .01 if hi else 0; p.box((0, 0, .1), (.26, .26, .2), "#6b6963", 10, .02 if hi else 0); p.box((0, 0, 2.35), (.11, .11, 4.5), C, 14, b); p.box((.42, 0, 4.55), (.85, .07, .07), C, 14, b); p.box((.87, 0, 4.5), (.5, .24, .13), C, 14, .025 if hi else 0); p.box((.87, 0, 4.43), (.42, .18, .02), "#f0ecd8", 9); return p
+JOBS = dict(bfence=bfence, redrail=redrail, bollard=bollard, lamp3=lamp3, vend=vend, ac=ac, vent=vent, meter=meter, manhole=manhole, tank=tank, antenna=antenna, duct=duct, guide=guide, hydrant=hydrant, postbox=postbox, rrail=rrail, lamp2=lamp2)

@@ -39,6 +39,7 @@ for e in E:
         g = np.array(fwd(np.array([p["lat"] for p in e["geometry"]]), np.array([p["lon"] for p in e["geometry"]]))).T
         W.append((e["id"], e.get("tags", {}), g, e.get("nodes", [])))
 byid = {w[0]: w for w in W}
+byid[1415134307][2][:] = np.linspace((438.2, 27.0), (453.9, 68.5), len(byid[1415134307][2]))      # 三枚橋の歩道橋: 車道橋に沿う直線にし、4.7m離す
 corebox = box(*CORE)
 def lines(k, vals=None): return [LineString(g) for _, t, g, _ in W if k in t and (vals is None or t[k] in vals)]
 wpoly = [Polygon(g).buffer(0) for _, t, g, _ in W if t.get("natural") == "water" and t.get("water") == "river"]
@@ -106,19 +107,20 @@ def lift(Z):
     for e_, z_ in _ends: r_ = np.hypot(CX-e_[0], CY-e_[1]); q_ = z_-.05-np.maximum(0, r_-9)*.25; Z = np.where((r_ < 22)&(q_ > Z)&(q_ < Z+4.5), q_, Z)
     return Z
 CZ = np.where(shapely.contains_xy(ROAD.buffer(.8), CX, CY)&~shapely.contains_xy(WATER, CX, CY), lift(CZ), CZ)
+_LS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/loop.py', encoding='utf-8').read().split('#==')[1:]}; exec(_LS['TERRAIN'])
 # 外縁を粗い格子へ線形補間し継ぎ目を消す
 k = OSTEP//CSTEP; ocore = LinearNDInterpolator
 def snap(edge):
     n = len(edge); base = np.arange(0, n, k); return np.interp(np.arange(n), base, edge[base])
-CZ[0], CZ[-1] = snap(CZ[0]), snap(CZ[-1]); CZ[:, 0], CZ[:, -1] = snap(CZ[:, 0]), snap(CZ[:, -1])
+CZ[0], CZ[-1] = snap(CZ[0]), snap(CZ[-1]); CZ[:, 0], CZ[:, -1] = snap(CZ[:, 0]), snap(CZ[:, -1]); CZ0[0], CZ0[-1], CZ0[:, 0], CZ0[:, -1] = CZ[0], CZ[-1], CZ[:, 0], CZ[:, -1]
 i0 = int(round((CORE[0]-OUTER[0])/OSTEP)); j0 = int(round((CORE[1]-OUTER[1])/OSTEP))
 nx = (CORE[2]-CORE[0])//OSTEP; ny = (CORE[3]-CORE[1])//OSTEP
 OZ[j0:j0+ny+1, i0:i0+nx+1] = CZ[::k, ::k]
 hcore = RegularGridInterpolator((cy, cx), CZ, bounds_error=False, fill_value=None)
-houter = RegularGridInterpolator((oy, ox), OZ, bounds_error=False, fill_value=None)
+hroad = RegularGridInterpolator((cy, cx), CZ0, bounds_error=False, fill_value=None); houter = RegularGridInterpolator((oy, ox), OZ, bounds_error=False, fill_value=None)
 def ground(x, y):
     q = np.stack([np.ravel(y), np.ravel(x)], 1); c = (q[:, 1] >= CORE[0])&(q[:, 1] <= CORE[2])&(q[:, 0] >= CORE[1])&(q[:, 0] <= CORE[3])
-    return np.where(c, hcore(q), houter(q))
+    z = np.where(c, hcore(q), houter(q)); w = shapely.contains_xy(ROADW, q[:, 1], q[:, 0]); return np.where(w, hroad(q), z) if w.any() else z
 def gridtris(xs, ys, Z, hole=None):
     X, Y = np.meshgrid(xs, ys); V = np.stack([X, Y, Z], -1).reshape(-1, 3); n = len(xs)
     j, i = np.meshgrid(np.arange(len(ys)-1), np.arange(n-1), indexing="ij")
@@ -227,7 +229,7 @@ for (kind, _), ls in chains.items():
         n = max(2, int(L/3)+1); s = np.linspace(0, L, n); c = np.array([l.interpolate(q).coords[0] for q in s]); z = np.interp(s, [0, L], ze)
         z = np.maximum(z, ground(c[:, 0], c[:, 1])+.06) if kind != "steps" else z
         hw = (5 if kind == "rail" else width[kind])/2; d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; nn = np.stack([-d[:, 1], d[:, 0]], 1)
-        red = kind == "footway" and LineString(c).intersects(WATER) and np.hypot(*(c.mean(0)-np.array([60, -62]))) < 60; hw = 2.7 if red else hw
+        red = kind == "footway" and LineString(c).intersects(WATER) and np.hypot(*(c.mean(0)-np.array([60, -62]))) < 60; hw = 2.7 if red else 3.55 if kind == "secondary" and np.hypot(*(c.mean(0)-np.array([451, 47]))) < 9 else hw
         a, b = c+nn*hw, c-nn*hw; v = lambda q, dz: np.column_stack([q, z+dz]); made = LineString(c).length > 20 and kind not in ('steps', 'rail')
         def strip(p, q, o): 
             for i in range(n-1): o += [[p[i], q[i], q[i+1]], [p[i], q[i+1], p[i+1]]]
@@ -247,10 +249,19 @@ for (kind, _), ls in chains.items():
         if False: DT.append(np.array(side)); DU.append(np.full((len(side), 3, 2), [(8+.5)/32, 0])); side = keep_side; log('red bridge', c.mean(0).round())
         DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind))
 put("bridge_deck", deck); put("bridge_side", side); log("bridges", len(DECKS))
+BRN_ = dict(bra=(140.86, 17.57), brb=(-307.3, -195.33), brc=(-299.01, -304.61), brd=(-797.03, -22.35), bre=(-701.89, -22.19), brf=(-603.29, -36.86), brg=(-385.73, -114.53), brh=(-370.15, -127.07), bri=(-796.8, -728.11), brj=(-655.4, -677.02), brk=(-305.32, -197.63), brl=(50.4, -27.13), brm=(-749.64, -450.06), brn=(-797.2, -712.9), bro=(451.5, 47), brp=(447.5, 50))      # 造形する橋の中央の位置
+def bridge_ids():
+    """部品名 -> DECKS の番号"""
+    o = {}; m_ = [np.array(q[0].interpolate(.5, normalized=True).coords[0]) for q in DECKS]
+    for k_, p_ in BRN_.items():
+        r_ = [(np.hypot(*(m-np.array(p_))), i) for i, m in enumerate(m_) if DECKS[i][3] > 15 and i not in o.values() and (k_ not in ("brk", "brl", "brp") or DECKS[i][4] == "footway") and (k_ in ("brk", "brl", "brp") or DECKS[i][4] != "footway")]; d_, i_ = min(r_)
+        if d_ < 9: o[k_] = i_
+        else: log("bridge not found", k_, round(d_, 1))
+    return o
 def deck_info():
-    o = []
-    for l, pg, ze, L, kind in DECKS:
-        t = np.linspace(0, L, 25); c = np.array([l.interpolate(q).coords[0] for q in t]); o.append(dict(kind=kind, L=round(L, 2), hw=round(pg.area/L/2, 2), z=[round(float(q), 2) for q in ze], c=c.round(2).tolist(), ge=[round(float(ground(*(l.coords[0]+e_*3.2))[0]), 2) for e_ in [(np.array(l.coords[0])-np.array(l.coords[1]))/np.hypot(*(np.array(l.coords[0])-np.array(l.coords[1])))]]+[round(float(ground(*(l.coords[-1]+e_*3.2))[0]), 2) for e_ in [(np.array(l.coords[-1])-np.array(l.coords[-2]))/np.hypot(*(np.array(l.coords[-1])-np.array(l.coords[-2])))]], g=ground(c[:, 0], c[:, 1]).round(2).tolist(), w=[bool(WATER.contains(Point(q))) for q in c]))
+    o = []; ids_ = {i: k for k, i in bridge_ids().items()}
+    for i_, (l, pg, ze, L, kind) in enumerate(DECKS):
+        t = np.linspace(0, L, 25); c = np.array([l.interpolate(q).coords[0] for q in t]); o.append(dict(name=ids_.get(i_, ''), kind=kind, L=round(L, 2), hw=round(pg.area/L/2, 2), z=[round(float(q), 2) for q in ze], c=c.round(2).tolist(), ge=[round(float(ground(*(l.coords[0]+e_*3.2))[0]), 2) for e_ in [(np.array(l.coords[0])-np.array(l.coords[1]))/np.hypot(*(np.array(l.coords[0])-np.array(l.coords[1])))]]+[round(float(ground(*(l.coords[-1]+e_*3.2))[0]), 2) for e_ in [(np.array(l.coords[-1])-np.array(l.coords[-2]))/np.hypot(*(np.array(l.coords[-1])-np.array(l.coords[-2])))]], g=ground(c[:, 0], c[:, 1]).round(2).tolist(), w=[bool(WATER.contains(Point(q))) for q in c]))
     return o
 json.dump(deck_info(), open(ROOT/"data/decks.json", "w"))
 def surface(x, y):
@@ -280,15 +291,20 @@ def drape(geom, zgrid, off):
     low = ((u-w).mean(1) >= 0)[:, None]; z = np.where(low, z00+(z10-z00)*u+(z11-z10)*w, z00+(z01-z00)*w+(z11-z01)*u)
     return np.concatenate([t, (z+off)[..., None]], -1)
 dk = unary_union([d[1] for d in DECKS if d[4] not in ("steps",) and max(d[2]) < 1e9]); over = WATER.buffer(4)
-ROADG = ROAD.difference(dk.intersection(over)).difference(WATER).difference(unary_union([d[1] for d in DECKS if d[4] == "rail"]))
-RZ = lift(CZ)
+_und = []      # 橋の下の河川敷へ落ち込む路面は取り除く
+for l, pg, ze, L, kind in DECKS:
+    if kind in ("steps", "rail") or L < 15: continue
+    s_ = np.arange(0, L, 1.); q_ = np.array([l.interpolate(v).coords[0] for v in s_]); lo_ = np.interp(s_, [0, L], ze)-RegularGridInterpolator((cy, cx), CZ0, bounds_error=False, fill_value=None)(q_[:, ::-1]) > 1.1
+    if lo_.any() and np.ptp(s_[lo_]) > 3: _und.append(shapely.ops.substring(l, s_[lo_].min(), s_[lo_].max()).buffer(pg.area/L/2+(8 if pg.area/L > 6.5 else 2.5), cap_style="flat"))
+ROADG = ROAD.difference(unary_union(_und)).difference(dk.intersection(over)).difference(WATER).difference(unary_union([d[1] for d in DECKS if d[4] == "rail"]))
+RZ = lift(CZ0); exec(_LS['LOTS'])
 _rf = [drape(ROADG, RZ, .05)]
 for l, pg, ze, L, kind in DECKS:      # 橋のたもとの、道路と橋面のすき間を橋の高さで埋める
     if kind in ("trunk", "unclassified", "secondary", "service"):
         for e_, z_ in ((l.coords[0], ze[0]), (l.coords[-1], ze[1])):
             q_ = ROAD.intersection(Point(e_).buffer(13)).difference(ROADG).difference(unary_union([d[1] for d in DECKS if d[4] != "rail"]))
             if q_.area > .5: _rf.append(drape(q_.buffer(.05), RZ, .055))
-put("road", np.concatenate(_rf))
+_rf.append(drape(LOTU, CZ, .04)); _rf = np.concatenate(_rf); _n = np.cross(_rf[:, 1]-_rf[:, 0], _rf[:, 2]-_rf[:, 0]); _ok = np.abs(_n[:, 2]) > .76*np.linalg.norm(_n, axis=1); _m = _rf.mean(1); _ok &= ~(shapely.contains_xy(LineString([(459.5, 68.8), (447, 36)]).buffer(16), _m[:, 0], _m[:, 1]) & (_m[:, 2] < -9.0)); log("steep road faces removed", int((~_ok).sum())); put("road", _rf[_ok])      # 斜面へ垂れた路面は地面を見せる
 rail = unary_union([LineString(g) for _, t, g, _ in W if t.get("railway") == "rail" and not t.get("bridge") and not t.get("tunnel")]).intersection(corebox)
 put("rail_bed", drape(rail.buffer(1.7).difference(WATER), CZ, .10)); rb = rail.buffer(.60).difference(rail.buffer(.50)); put("rail", drape(rb.difference(WATER), CZ, .24))
 put("water", drape(WATER, WZ, 0))
@@ -311,12 +327,14 @@ def mask(geom, b, w, h):
 ims = {}
 for nm, b in (("core", CORE), ("outer", OUTER)):
     a = dehaze(np.asarray(Image.open(DATA/f"photo_{nm}.png")), 60); h, w = a.shape[:2]; ims[nm] = a
-    Image.fromarray((a*255).astype(np.uint8)).save(DATA/f"roof_{nm}.jpg", quality=86)
-a = ims["core"]; n = a.shape[0]; bm = mask(footc.buffer(1.6), CORE, n, n); rm = mask(ROAD, CORE, n, n); wm = mask(WATER.buffer(2), CORE, n, n)
-bad = bm | rm; w = (~(bad | wm)).astype(np.float32); den = gaussian_filter(w, 9)+1e-4
-fill = np.stack([gaussian_filter(a[..., c]*w, 9)/den for c in range(3)], -1); wt = np.clip(den*6, 0, 1)[..., None]; base = np.array([.36, .35, .31])
-fill = fill*wt*.6+base*(1-wt*.6); sm = gaussian_filter(bad.astype(np.float32), 1.2)[..., None]; gnd = a*(1-sm)+fill*sm
-Image.fromarray((np.clip(gnd, 0, 1)*255).astype(np.uint8)).save(DATA/"ground_core.jpg", quality=86); log("textures")
+# 地面: 写真の色はそのまま貼らず、草地/舗装/土 の割合だけを読み取る(質感は画面側で描く)。R=舗装 G=緑 B=明るさ
+for nm, b in (("core", CORE), ("outer", OUTER)):
+    a = ims[nm]; h, w = a.shape[:2]; k_ = (b[2]-b[0])/w; ft_ = footc if nm == "core" else unary_union(list(foot)); bad = mask(ft_.buffer(1.6), b, w, h)|mask(ROAD.union(LOTU), b, w, h)
+    g_ = a[..., 1]-np.maximum(a[..., 0], a[..., 2])*1.0; st_ = a.max(-1)-a.min(-1); lm = a.mean(-1); gw_ = 1/(1+np.exp(-(g_-.004)/.008)); br_ = 1/(1+np.exp(-(a[..., 0]-a[..., 2]-.055)/.012)); gy_ = (1-gw_)*(1-br_)
+    ww = (~(bad|(mask(WATER.buffer(2), b, w, h)))).astype(np.float32); sg_ = 2.4/k_; dn_ = gaussian_filter(ww, sg_)+1e-4; dn2 = gaussian_filter(ww, sg_*4)+1e-4; o_ = []
+    for c_, df in ((gy_, .5), (gw_, .3), (lm, .33)): near_ = gaussian_filter(c_*ww, sg_)/dn_; far__ = gaussian_filter(c_*ww, sg_*4)/dn2; q_ = np.clip(dn_*5, 0, 1); r_ = np.clip(dn2*5, 0, 1); o_.append(near_*q_+(far__*r_+df*(1-r_))*(1-q_))
+    Image.fromarray((np.clip(np.stack(o_, -1), 0, 1)*255).astype(np.uint8)).save(DATA/f"class_{nm}.png")
+log("textures")
 
 # ---------- 屋根 (写真に樹木が写る=撮影時期違い等の屋根は無地瓦へ) ----------
 A_ = np.abs(np.cross(roofs[:, 1]-roofs[:, 0], roofs[:, 2]-roofs[:, 0])[:, 2])/2; mc = roofs.mean(1); col = np.zeros((len(roofs), 3))
@@ -324,13 +342,18 @@ for nm, b, mk in (("core", CORE, incore), ("outer", OUTER, ~incore)):
     im = ims[nm]; hh, ww = im.shape[:2]; pts = np.concatenate([mc[:, None]*.5+roofs*.5, mc[:, None]], 1); uv = np.clip(uvof(pts, b), 0, .9999)
     col[mk] = im[((1-uv[..., 1])*hh).astype(int).clip(0, hh-1), (uv[..., 0]*ww).astype(int)].mean(1)[mk]
 gw = np.array([np.bincount(rid, A_*col[:, k], len(foot)) for k in range(3)]).T/np.maximum(np.bincount(rid, A_, len(foot)), .01)[:, None]
+for nm, b in (("core", CORE), ("outer", OUTER)):      # 屋根: 1棟ごとの平均色で塗る(写真の滲み・隣の影や樹木を持ち込まない)
+    im = ims[nm]; h, w = im.shape[:2]; I_ = Image.new("I", (w, h), 0); D_ = ImageDraw.Draw(I_)
+    for i_, F_ in enumerate(foot):
+        for f_ in shapely.get_parts(F_): f_.geom_type == "Polygon" and D_.polygon([((x-b[0])/(b[2]-b[0])*w, (b[3]-y)/(b[3]-b[1])*h) for x, y in f_.exterior.coords], fill=i_+1)
+    L_ = np.asarray(I_); ix_ = distance_transform_edt(L_ == 0, return_distances=False, return_indices=True); L_ = L_[tuple(ix_)]; c_ = np.vstack([[.3, .3, .3], gw]); y_ = c_.mean(1, keepdims=True); c_ = np.clip(y_, .16, .60)+(c_-y_)*np.where(c_.max(1, keepdims=True)-c_.min(1, keepdims=True) > .09, 1.15, .6); Image.fromarray((np.clip(c_, 0, 1)[L_]*255).astype(np.uint8)).save(DATA/f"roof_{nm}.png")
 veg = (gw[:, 1] > gw[:, 0]*1.05)&(gw[:, 1] > gw[:, 2]*1.08)&(gw.mean(1) < .34) | (gw.mean(1) < .12); pl = veg[rid]; log("plain roofs", int(veg.sum()), "/", len(veg))
 _fj = json.load(open(ROOT/"public/facades.json")); json.dump([[*q_, *([.30, .31, .33] if veg[k_] else np.clip(gw[k_], 0, 1).round(3).tolist())] for k_, q_ in enumerate(_fj)], open(ROOT/"public/facades.json", "w"))      # 軒・棟瓦に使う屋根の平均色
 put("roof_core", roofs[incore&~pl], uvof(roofs[incore&~pl], CORE)); put("roof_outer", roofs[~incore&~pl], uvof(roofs[~incore&~pl], OUTER)); put("roof_plain", roofs[pl])
 
 # ---------- 樹木 ----------
 s = 6.3; X, Y = np.meshgrid(np.arange(CORE[0]+4, CORE[2]-4, s), np.arange(CORE[1]+4, CORE[3]-4, s)); X = X+rng.uniform(-2.4, 2.4, X.shape); Y = Y+rng.uniform(-2.4, 2.4, Y.shape); X, Y = X.ravel(), Y.ravel()
-sa = np.stack([gaussian_filter(a[..., c], 3) for c in range(3)], -1); px = np.clip(((X-CORE[0])/(CORE[2]-CORE[0])*n).astype(int), 0, n-1); py = np.clip(((CORE[3]-Y)/(CORE[3]-CORE[1])*n).astype(int), 0, n-1); c = sa[py, px]
+a = ims["core"]; nh_, nw_ = a.shape[:2]; sa = np.stack([gaussian_filter(a[..., c], 3) for c in range(3)], -1); px = np.clip(((X-CORE[0])/(CORE[2]-CORE[0])*nw_).astype(int), 0, nw_-1); py = np.clip(((CORE[3]-Y)/(CORE[3]-CORE[1])*nh_).astype(int), 0, nh_-1); c = sa[py, px]
 green = (c[:, 1] > c[:, 0]*1.06)&(c[:, 1] > c[:, 2]*1.04)&(c.mean(1) < .42)
 bad = unary_union([footc.buffer(2.2), ROAD.buffer(1.6), WATER.buffer(1.5), rail.buffer(3.5), dk.buffer(2)]); shapely.prepare(bad)
 ok = green & ~shapely.contains_xy(bad, X, Y); X, Y, c = X[ok], Y[ok], c[ok]; dB = shapely.distance(shapely.points(X, Y), footc)

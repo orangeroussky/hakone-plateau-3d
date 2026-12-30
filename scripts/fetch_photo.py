@@ -23,4 +23,4 @@ def make(b, z, w, h, name):
     o = np.stack([map_coordinates(M[..., k], c, order=1, mode="nearest") for k in range(3)], 1).reshape(h, w, 3)
     Image.fromarray(o).save(DATA/name, quality=95); print(name, M.shape)
 (DATA/"photo").mkdir(exist_ok=True)
-make(CORE, 18, 2048, 2048, "photo_core.png"); make(OUTER, 17, 2048, 1760, "photo_outer.png")
+make(CORE, 18, 2560, 2048, "photo_core.png"); make(OUTER, 17, 2048, 1760, "photo_outer.png")

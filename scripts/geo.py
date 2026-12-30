@@ -11,5 +11,5 @@ def fwd(lat, lon): return _f.transform(lon, lat)
 def inv(x, y):
     lon, lat = _i.transform(x, y); return lat, lon
 OUTER = (-1800, -1248, 1104, 1248)      # xmin,ymin,xmax,ymax
-CORE = (-852, -804, 348, 348)
+CORE = (-852, -804, 588, 348)
 CSTEP, OSTEP = 3, 12

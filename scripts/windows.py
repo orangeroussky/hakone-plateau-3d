@@ -2,7 +2,7 @@
 _f = np.float32
 def h21_(x, y):
     fr = lambda v: v-np.floor(v); a, b = fr(_f(x)*_f(.1031)), fr(_f(y)*_f(.1030)); d = a*(b+_f(33.33))+b*(a+_f(33.33)); a, b = a+d, b+d; return float(fr((a+b)*a))
-fr1 = lambda v: v-np.floor(v); WIN = []; rw = np.random.default_rng(5); NEARL = unary_union([RL, LineString([(30, -8), (70, -46)])])
+fr1 = lambda v: v-np.floor(v); WIN = []; rw = np.random.default_rng(5); NEARL = unary_union([RX, LineString([(30, -8), (70, -46)])])
 for q_ in WP:
     i, p0, p1, n_, zl, zh = q_[:6]; Lw = q_[6]; zt = min(q_[7], q_[8]); S_ = style[i][0]; mid = (p0+p1)/2
     dN = NEARL.distance(LineString([p0, p1])); h = HS[i]; ev = min(max(hh_[i], 2.6), 60); L_ = min(max(Lw, .5), 100)

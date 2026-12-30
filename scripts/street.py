@@ -1,6 +1,6 @@
 # details.py から読み込まれる。道の細部: 車線・歩道・縁石・柵・電柱・車・店先の小物・川の石
 from scipy.ndimage import gaussian_filter1d, median_filter
-RDB = ROAD.buffer(.2); DKB = dk.buffer(.3); WB = WATER.boundary; [shapely.prepare(g_) for g_ in (ROAD, RDB, DKB, WATER, FOOT, dk, WB)]; PR = {}; paint, paintc, walk, walkuv = [], [], [], []; rs_ = np.random.default_rng(21); RL = R
+RDB = ROAD.buffer(.2); DKB = dk.buffer(.3); WB = WATER.boundary; [shapely.prepare(g_) for g_ in (ROAD, RDB, DKB, WATER, FOOT, dk, WB)]; PR = {}; paint, paintc, walk, walkuv = [], [], [], []; rs_ = np.random.default_rng(21); RL = R; RX = unary_union([R, LOOPL])
 _surf0 = surface
 def surface(x, y):      # 頭上の歩道橋は無視し、川の橋だけ考慮
     global DECKS
@@ -41,10 +41,10 @@ def sidewalk(c, d, nn, sg, i0_, i1_, ok, kind):
 TRL = [l for l in shapely.get_parts(linemerge(TR) if TR.geom_type != "LineString" else TR) if l.length > 25 and l.distance(RL) < 60]; SEC = []; hc = 3.1; poles = []; _T = unary_union(TRL); _off = [RL.interpolate(q) for q in np.arange(60, RL.length, 1)]; _tu = [p_ for p_, q_ in zip(_off[1:], _off[:-1]) if (p_.distance(_T) > 4) != (q_.distance(_T) > 4)]; TURN = unary_union(_tu).buffer(13) if _tu else Point(9e9, 9e9)
 for l in TRL:
     c, d, nn, ex, fd = section(l); sh = np.where(ex.sum(1) < 14, np.clip((ex[:, 0]-ex[:, 1])/2, -1.8, 1.8), 0); sh = gaussian_filter1d(sh, 8); c = c+nn*sh[:, None]; ex = ex+np.stack([-sh, sh], 1); fd = fd+np.stack([-sh, sh], 1); n = len(c)
-    nearR = shapely.distance(shapely.points(c), RL) < 230; on_ = nearR & (ex.sum(1) > 5) & ~shapely.contains_xy(unary_union([q[1] for q in DECKS if q[4] not in ("footway", "pedestrian", "steps", "rail")] or [Point(9e9, 9e9)]), *c.T)
+    nearR = shapely.distance(shapely.points(c), RX) < 230; on_ = nearR & (ex.sum(1) > 5) & ~shapely.contains_xy(unary_union([q[1] for q in DECKS if q[4] not in ("footway", "pedestrian", "steps", "rail")] or [Point(9e9, 9e9)]), *c.T)
     stripe(c, nn, np.zeros(n), .16, on_, .9)
     for s, sg in ((0, 1), (1, -1)):
-        stripe(c, nn, np.full(n, sg*(hc-.12)), .14, on_ & (ex[:, s] < 9), .1); shp = fd[:, s] < 10.6; out = np.minimum(np.where(shp, fd[:, s]-.02, ex[:, s]), hc+.35+np.where(shp, 7.2, 3.6)); ok = on_ & ((ex[:, s] < 9.5) | shp) & (out-hc-.35 > .8); shapely.prepare(RL); ok &= shapely.distance(shapely.points(c+nn*sg*(hc+1.2)), RL) > 2.4
+        stripe(c, nn, np.full(n, sg*(hc-.12)), .14, on_ & (ex[:, s] < 9), .1); shp = fd[:, s] < 10.6; out = np.minimum(np.where(shp, fd[:, s]-.02, ex[:, s]), hc+.35+np.where(shp, 7.2, 3.6)); ok = on_ & ((ex[:, s] < 9.5) | shp) & (out-hc-.35 > .8); shapely.prepare(RL); ok &= shapely.distance(shapely.points(c+nn*sg*(hc+1.2)), RL) > 2.4; ok &= ~((c[:, 0] > 131)&(c[:, 0] < 447)&(nn[:, 1]*sg < 0)); ok &= ~((c[:, 0] > 150)&(c[:, 0] < 425)&(nn[:, 1]*sg > 0))
         a, b, za, zb = sidewalk(c, d, nn, sg, np.full(n, hc+.32), np.maximum(out, hc+.4), ok, 0 if (c[:, 0].mean() > -1e9) else 1)
         for k in range(1, n-2, 2):      # ガードパイプ(店の出入口は切れ目)
             if ok[k] and ok[k+1] and ok[k-1] and (k//2) % 9 not in (0, 1) and out[k]-hc > 1.5 and not TURN.contains(Point(a[k])): q = a[k]+nn[k]*sg*.14; prop("pipe", q, za[k], along(d[k]), 1 if sg*nn[k][1] < 0 and c[k][0] > -78 else 0)
@@ -58,7 +58,11 @@ def zebra(p):
     for o in np.arange(-2.7, 2.8, .9):
         for t_ in (-1.5, -.5, .5):
             q = c[k]+nn[k]*o; A_ = [q+d[k]*t_-nn[k]*.23, q+d[k]*t_+nn[k]*.23, q+d[k]*(t_+1)+nn[k]*.23, q+d[k]*(t_+1)-nn[k]*.23]; z_ = [sz_(r)+.04 for r in A_]; t = np.array([[[*A_[i], z_[i]] for i in f] for f in ((0, 2, 1), (0, 3, 2))]); t = t if np.cross(t[0, 1]-t[0, 0], t[0, 2]-t[0, 0])[2] > 0 else t[:, ::-1]; paint.append(t); paintc.append(np.full((2, 3, 2), [.1, .5]))
-def mark(c_, d_, n_, q):      # 進行方向x・左yの四角形を路面に貼る
+def mark(c_, d_, n_, q):      # 進行方向x・左yの四角形を路面に貼る(長い線は路面の起伏に沿うよう短く分ける)
+    if len(q) == 4 and q[1][0]-q[0][0] > 1.2 and q[0][0] == q[3][0] and q[1][0] == q[2][0]:
+        e_ = np.linspace(q[0][0], q[1][0], int((q[1][0]-q[0][0])/.6)+1)
+        for a, b in zip(e_, e_[1:]): mark(c_, d_, n_, [(a, q[0][1]), (b, q[1][1]), (b, q[2][1]), (a, q[3][1])])
+        return
     A_ = [c_+d_*x+n_*y for x, y in q]; t = np.array([[[*A_[i], sz_(A_[i])+.04] for i in f] for f in ((0, 2, 1), (0, 3, 2))]); t = t if np.cross(t[0, 1]-t[0, 0], t[0, 2]-t[0, 0])[2] > 0 else t[:, ::-1]; paint.append(t); paintc.append(np.full((2, 3, 2), [.1, .5]))
 def approach(p):      # 横断歩道の手前: ひし形と減速の破線(Mapillaryの写真で確認)
     j = min(((np.hypot(*(s[0]-p).T).min(), k) for k, s in enumerate(SEC)))[1]; c, d, nn = SEC[j][:3]; on_ = SEC[j][5]; k = int(np.hypot(*(c-p).T).argmin())
@@ -104,7 +108,7 @@ for g0, p, z in poles:
     for dd_, (i, m_, zt) in cand: WIRES.append([v3(*p, z+6.6), v3(*m_, min(zt-.4, z+6.2))])
 log("poles", len(poles), "wires", len(WIRES), "river lamps", len(LAN2), "sec", len(SEC))
 # ---- 建物まわり ----
-nR = lambda p: RL.distance(Point(p)); flags = 0; nac = 0
+nR = lambda p: RX.distance(Point(p)); flags = 0; nac = 0
 for w_ in WP:
     i, p0, p1, n_, zl, zh, Lw, lev = flat(w_)
     if np.isnan(zh) or Lw < 1.6 or style[i][0] in (2, 3, 9): continue
@@ -149,25 +153,26 @@ for u_ in np.linspace(0, 1, 9): q = np.array([20., 21.5])*(1-u_)+np.array([44., 
 for q in ((-70., -61.), (-150., -97.)):
     i_ = int(np.argmin([f.distance(Point(q)) for f in foot])); w_ = front.get(i_)
     if w_: q = w_[1]+(w_[2]-w_[1])*.12+w_[3]*.35; prop("postbox", q, sz_(q)+.02, face_(w_[3]))
+exec(_LS['MESH'])
 cars = [((27, 27), 'plaza', 1), ((31, 23.5), 'plaza', 1), ((36, 21), 'plaza', 1), ((14, 13), 'plaza', 2)]; far_ = lambda p, m=2.3: RL.distance(Point(p)) > m and TOWER.distance(Point(p)) > 5.5
 for c, d, nn, ex, fd, on_ in SEC:
     for k in range(12, len(c)-8, 1):
         if on_[k] and k % 31 == 9:
-            sg = 1 if (k//31) % 2 else -1; q = c[k]+nn[k]*sg*2.15
-            if far_(q, 1.9) and FOOT.distance(Point(q)) > 1.3: prop("car", q, sz_(q)+.02, along(d[k])+(np.pi if sg > 0 else 0), int(rs_.choice([4, 1, 2])), int(rs_.integers(0, 7)))
+            sg = 1 if (k//31) % 2 else -1; e_ = float(ex[k, 0 if sg > 0 else 1]); q = c[k]+nn[k]*sg*min(2.15, max(1.35, e_-1.65))      # 左側通行
+            if far_(q, 1.9) and FOOT.distance(Point(q)) > 1.3: prop("car", q, sz_(q)+.02, along(d[k])+(np.pi if sg < 0 else 0), int(rs_.choice([4, 1, 2, 6])), int(rs_.integers(0, 7)))
 for (x, y), _, k in [((27, 27), 0, 0), ((31, 23.5), 0, 5), ((36, 21), 0, 0), ((14, 13), 0, 4), ((47, 27), 0, 3), ((53.5, 33), 0, 3)]:
     q = np.array([x, y], float)
     if TOWER.distance(Point(q)) > 5.5 and FOOT.distance(Point(q)) > 1.3 and not DKB.contains(Point(q)): prop("car", q, sz_(q)+.02, .75, k, 3)
 for (x, y) in [(-478, -404), (-440, -403), (-398, -392), (-372, -381), (-352, -262), (-347, -240), (-330, -300)]:
     q = np.array(shapely.ops.nearest_points(ROAD.buffer(-1.4), Point(x, y))[0].coords[0]); s_ = RL.project(Point(q)); t_ = np.array(RL.interpolate(s_+2).coords[0])-np.array(RL.interpolate(max(0, s_-2)).coords[0])
     if y < -375: t_ /= np.hypot(*t_); q = np.array(shapely.ops.nearest_points(ROAD.buffer(-1.25), Point(np.array(RL.interpolate(s_).coords[0])+np.array([-t_[1], t_[0]])*7))[0].coords[0])      # 川側は歩道なので山側へ寄せる
-    if far_(q, 1.7) and FOOT.distance(Point(q)) > .9: prop("car", q, sz_(q)+.02, along(t_), int(rs_.choice([4, 1, 2])), int(rs_.integers(0, 7)))
+    if far_(q, 1.7) and FOOT.distance(Point(q)) > .9: prop("car", q, sz_(q)+.02, along(t_), int(rs_.choice([4, 1, 2, 6])), int(rs_.integers(0, 7)))
 for (x0, y0), (x1, y1), n_c in (((-187.5, -112), (-183.6, -131), 9), ((-196.6, -120), (-194.4, -136.5), 7), ((-206.8, -132), (-205, -139.5), 3), ((-162.3, -151), (-153.6, -168), 8), ((-174.6, -157), (-167.4, -168.5), 5), ((-232, -135.5), (-222.5, -143.5), 4), ((-326, -250.5), (-314.5, -242.5), 4),
         ((-323.5, -257.5), (-313.8, -265), 5), ((-481.3, -431.5), (-478.4, -446), 6), ((-566.5, -406), (-558, -409.3), 4), ((-593, -414.5), (-588, -415.5), 2)):      # 駐車場の車: 空中写真に写っている列
     a_, b_ = np.array([x0, y0], float), np.array([x1, y1], float); u_ = (b_-a_)/np.hypot(*(b_-a_)); m_ = np.array([-u_[1], u_[0]])
     for k in range(n_c):
         q = a_+(b_-a_)*(k/max(1, n_c-1))
-        if rs_.random() < .93 and FOOT.distance(Point(q)) > 1.25 and far_(q, 2.6): prop("car", q, sz_(q)+.02, along(m_)+(np.pi if rs_.random() < .5 else 0), int(rs_.choice([4, 1, 2, 2, 0])), int(rs_.choice([0, 0, 0, 1, 2, 3, 4, 5, 6]))); n_park = globals().get("n_park", 0)+1
+        if rs_.random() < .93 and FOOT.distance(Point(q)) > 1.25 and far_(q, 2.6): prop("car", q, sz_(q)+.02, along(m_)+(np.pi if rs_.random() < .5 else 0), int(rs_.choice([4, 1, 2, 2, 6])), int(rs_.choice([0, 0, 0, 1, 2, 3, 4, 5, 6]))); n_park = globals().get("n_park", 0)+1
 log("parked cars", n_park)
 for p_, sg in (((-112, -73), 1), ((-215, -122), -1)):      # 路面の「40」(橙)
     c, d, nn = min(SEC, key=lambda s_: np.hypot(*(s_[0]-np.array(p_)).T).min())[:3]; i_ = int(np.hypot(*(c-np.array(p_)).T).argmin()); log('mark40', c[i_].round(1), d[i_].round(2), sg)
@@ -181,8 +186,8 @@ for q in ():
     if not dk.contains(Point(p)): paint.append(np.array([[[*p, z_], [p[0]+.33*np.cos(u), p[1]+.33*np.sin(u), z_], [p[0]+.33*np.cos(v_), p[1]+.33*np.sin(v_), z_]] for u, v_ in zip(an[:-1], an[1:])])); paintc.append(np.full((12, 3, 2), [.5, .5]))
 for x, y in ((-172, -88), (-268, -158), (-318, -215), (-345, -262), (-300, -312)): q = np.array(shapely.ops.nearest_points(ROAD.boundary, Point(x, y))[0].coords[0]); FOOT.distance(Point(q)) > .3 and prop("mirror", q, sz_(q), face_(np.array(RL.interpolate(RL.project(Point(q))).coords[0])-q))
 # ---- 川の石と草 ----
-hwz = RegularGridInterpolator((cy, cx), WZ, bounds_error=False, fill_value=None); WN = WATER.intersection(RL.buffer(120)); rocks = []; grass = []
-for l in shapely.get_parts(WN.boundary):
+hwz = RegularGridInterpolator((cy, cx), WZ, bounds_error=False, fill_value=None); WN_ = WATER.intersection(RL.buffer(120)); rocks = []; grass = []
+for l in shapely.get_parts(WN_.boundary):
     for q in np.arange(0, l.length, 1.5):
         p = np.array(l.interpolate(q).coords[0])
         if WB.distance(Point(p)) > .5 or dk.contains(Point(p)): continue
@@ -191,10 +196,10 @@ for l in shapely.get_parts(WN.boundary):
         if rs_.random() < .8:
             r = p+rs_.normal(0, 2.2, 2)
             if not WATER.contains(Point(r)) and not ROAD.contains(Point(r)) and not FOOT.contains(Point(r)): grass.append([*v3(*r, float(ground(*r)[0])-.05), round(float(rs_.uniform(.45, 1.15)), 2)])
-gb = WN.bounds
+gb = WN_.bounds
 for _ in range(500):
     r = np.array([rs_.uniform(gb[0], gb[2]), rs_.uniform(gb[1], gb[3])])
-    if WN.contains(Point(r)): rocks.append([*v3(*r, float(hwz((r[1], r[0])))-.1), round(float(np.clip(rs_.lognormal(-.5, .4), .3, 1.5)), 2)])
+    if WN_.contains(Point(r)): rocks.append([*v3(*r, float(hwz((r[1], r[0])))-.1), round(float(np.clip(rs_.lognormal(-.5, .4), .3, 1.5)), 2)])
 rs_.shuffle(rocks); rs_.shuffle(grass); PR["rock"] = rocks[:1700]; PR["grass"] = grass[:1700]
 # ---- 植え込みと街路樹 (trees.bin に追記) ----
 extra = []
@@ -211,11 +216,11 @@ for q, z_ in RIVT:      # 川岸の木立
 for u_ in np.linspace(0, 1, 11):      # 紗らの脇の竹
     q = np.array([-482.6, -447.])*(1-u_)+np.array([-483.6, -424.])*u_+rs_.uniform(-.5, .5, 2)
     if FOOT.distance(Point(q)) > .4 and not RDB.contains(Point(q)): extra.append([q[0]*10, float(ground(*q)[0])*10, -q[1]*10, rs_.uniform(55, 88), 34, 84, 108, 50])
-_tr = sj_trees(np.concatenate([trees, np.array(extra).round().astype(np.int16)])); _wt = shapely.contains_xy(WATER.buffer(.3), _tr[:, 0]/10, -_tr[:, 2]/10); log("trees in river removed", int(_wt.sum())); _tr[~_wt].tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
+extra += HEDGE; _tr = sj_trees(np.concatenate([trees, np.array(extra).round().astype(np.int16)])); _wt = shapely.contains_xy(WATER.buffer(.3), _tr[:, 0]/10, -_tr[:, 2]/10); log("trees in river removed", int(_wt.sum())); _tr[~_wt].tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
 surface = _surf0; put("paint", np.concatenate(paint), np.concatenate(paintc)); put("walk", np.concatenate(walk), np.concatenate(walkuv)); exec(open(ROOT/"scripts/windows.py", encoding="utf-8").read())
 exec(open(ROOT/"scripts/river.py", encoding="utf-8").read())
 PR["bridge"] = {}
-for k_, i_ in dict(bra=0, brb=1, brc=2, brd=3, bre=4, brf=5, brg=6, brh=7, bri=8, brj=9, brk=10, brl=17, brm=18, brn=24).items():
+for k_, i_ in bridge_ids().items():
     l_, _p, z_, L_, _k = DECKS[i_]; a_, b_ = np.array(l_.coords[0]), np.array(l_.coords[-1]); m_ = (a_+b_)/2; PR["bridge"][k_] = [round(float(q), 3) for q in (a_[0], z_[0]-Oz if False else z_[0], -a_[1], np.arctan2(*(b_-a_)[::-1]), m_[0], -m_[1])]
 for k_, v_ in STATION.items(): PR["bridge"][k_] = v_
-json.dump(PR, open(ROOT/"public/props.json", "w")); log("props", {k: len(v) for k, v in PR.items()}, "shrubs", len(extra))
+exec(open(ROOT/'scripts/ways.py', encoding='utf-8').read()); json.dump(PR, open(ROOT/"public/props.json", "w")); log("props", {k: len(v) for k, v in PR.items()}, "shrubs", len(extra))

@@ -19,7 +19,7 @@ export class Controls {
   place(p, yaw, pitch = 0) { this.yaw = yaw; this.pitch = pitch; const y = this.floor(p[0], p[2], p[1]); this.groundY = y > -Infinity ? y : p[1]; this.cam.position.set(p[0], this.groundY + EYE, p[2]); this.vel.set(0, 0, 0); }
   setMode(m) { this.mode = m; if (m === 'walk') { const c = this.cam.position, y = this.hit(c.x, c.z, 900); if (y > -Infinity) this.groundY = y; } else this.cam.position.y += .5; }
   onRoute(p) { return this.route.some(r => (r[0] - p.x) ** 2 + (r[2] - p.z) ** 2 < 6.5); }
-  blocked(p, d) { if (this.onRoute(p)) return null; for (const h of [.45, 1.2]) { this.ray.set(new THREE.Vector3(p.x, this.groundY + h, p.z), d); this.ray.far = .55; const i = this.ray.intersectObject(this.walls, false)[0]; if (i) return i; } return null; }
+  blocked(p, d) { if (this.onRoute(p)) return null; for (const h of [.45, 1.2]) { this.ray.set(new THREE.Vector3(p.x, this.groundY + h, p.z), d); this.ray.far = .55; const i = this.ray.intersectObjects(this.walls, false)[0]; if (i) return i; } return null; }
   update(dt) {
     { const v = this.lk, l = v.length(), g = Math.pow(l, .8); this.lv.lerp(v, 1 - Math.exp(-dt * 16)); if (l || this.lv.length() > .004) this.turn(this.lv.x * g * 2.5 * dt || 0, this.lv.y * g * 1.6 * dt || 0); }
     const k = this.keys, c = this.cam, p = c.position, fly = this.mode === 'fly'; let x = this.mv.x + (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), y = this.mv.y + (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0), l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
@@ -27,7 +27,7 @@ export class Controls {
     if (fly) { const alt = Math.max(0, p.y - this.groundY), sp = 16 + Math.min(alt, 300) * .22; w.multiplyScalar(Math.cos(this.pitch) * .85 + .15); w.y = -y * Math.sin(this.pitch); w.y += up * .7; this.vel.lerp(w.multiplyScalar(sp), 1 - Math.exp(-dt * 4)); p.addScaledVector(this.vel, dt);
       p.x = THREE.MathUtils.clamp(p.x, -1700, 1000); p.z = THREE.MathUtils.clamp(p.z, -1150, 1150); const g = this.hit(p.x, p.z, 900); if (g > -Infinity) this.groundY = g; p.y = THREE.MathUtils.clamp(p.y, this.groundY + 1.5, 750); }
     else { this.vel.lerp(w.multiplyScalar(k.ShiftLeft ? 12 : 5.2), 1 - Math.exp(-dt * 9)); const v = new THREE.Vector3(this.vel.x, 0, this.vel.z), L = v.length(); if (L > .02) { const d = v.clone().divideScalar(L), h = this.blocked(p, d); if (h) { const n = h.face.normal.clone(); n.y = 0; n.normalize(); if (n.dot(v) > 0) n.negate(); v.addScaledVector(n, -v.dot(n)); if (v.lengthSq() > .01 && this.blocked(p, v.clone().normalize())) v.set(0, 0, 0); }
-        const nx = THREE.MathUtils.clamp(p.x + v.x * dt, -845, 340), nz = THREE.MathUtils.clamp(p.z + v.z * dt, -340, 797), y = this.floor(nx, nz, this.groundY); if (y > -Infinity) { p.x = nx; p.z = nz; this.groundY = y; } }
+        const nx = THREE.MathUtils.clamp(p.x + v.x * dt, -845, 580), nz = THREE.MathUtils.clamp(p.z + v.z * dt, -340, 797), y = this.floor(nx, nz, this.groundY); if (y > -Infinity) { p.x = nx; p.z = nz; this.groundY = y; } }
       p.y += (this.groundY + EYE - p.y) * (1 - Math.exp(-dt * 14)); }
   }
 }

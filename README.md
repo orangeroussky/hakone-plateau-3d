@@ -21,6 +21,9 @@
 - あじさい橋(赤い高欄と擬宝珠)、旭橋(1933年、38.5mの鉄筋コンクリートのアーチ)、千歳橋(1930年、25.5m)は公開資料と写真を参考にしました。参考: [旭橋](https://tabi-mag.jp/kn0447) / [千歳橋](https://tabi-mag.jp/kn0448/) / [文化遺産オンライン](https://online.bunka.go.jp/heritages/detail/213617) / [土木学会](https://committees.jsce.or.jp/heritage/node/367)。寸法の細部は目視による近似です。
 - 箱根湯本駅のホーム(波形屋根・アーチ・線路・列車)は、PLATEAU の屋根の折れ目の座標と、OpenStreetMap の線路・ホームの形に沿って `scripts/station.py` と `scripts/parts_station.py` で作っています。外観は Wikimedia Commons の写真(File:Hakone-Yumoto Station square 20110831.jpg、File:Hakone-Yumoto platforms 20160805.jpg ほか)を目視で参考にしました。停車中の列車は小田急70000形を参考にした近似でロゴはなく、もう1本の赤い電車、売店・ベンチ・照明の位置、寸法の細部は推定です。
 - 湯本橋の高欄、滝通りの歩道・柵・街灯・川沿いの木立、箱根路 開雲と月の宿 紗らの外観、国道の路面標示とひさしは、[Mapillary](https://www.mapillary.com/) の街角写真を目視で参考にしました。投稿者: alt9800(2026年4月29日)、yumechan(2026年2月23日)、Neo0717(2024年2月4日)。写真は [CC BY-SA](https://help.mapillary.com/hc/en-us/articles/115001770409-CC-BY-SA-license-for-open-data) で公開されているもので、写真そのものはこのアプリに含めていません。寸法と細かい位置は目分量です。
+- 川沿いの周回コース(駅前 → あじさい橋 → 川岸の小道を川下へ → 石段 → 三枚橋 → 国道1号の川側の歩道 → 駅)は、道・橋・川の位置を OpenStreetMap と国土地理院の空中写真、高さを PLATEAU の地形から取り、`scripts/loop.py` で作っています。三枚橋の高欄と石張りの歩道、国道沿いの柵・街灯・石垣は Mapillary の写真を目視で参考にしました。
+  - 推定したもの: 川岸へ下りる坂と石段の正確な位置・段数・幅、小道の舗装、石垣の積み方、川石の1つ1つ、生け垣、駐車場の枠線と車。川岸の道は、実際には増水や工事で通れないことがあります。
+- 乗用車(軽・ミニバン・小型車・SUV・タクシー)は `scripts/parts_cars2.py` で、Blender の細分割曲面から作っています。特定の車種やメーカーの意匠・ロゴは使っていません。
 - 早雲寺一帯(本堂・惣門・瓦門・鐘楼・北条五代の墓・門前の石畳)は、PLATEAUの建物枠・OSMの道・航空写真で位置を合わせ、次の公開写真を目視で参考にして造形しました。写真そのものは含めていません。
   - Wikimedia Commons: [本堂](https://commons.wikimedia.org/wiki/File:Hond%C5%8D_of_S%C5%8Dun-ji.jpg)・[北条五代の墓](https://commons.wikimedia.org/wiki/File:Late_H%C5%8Dj%C5%8D_Clan%27s_Graves.jpg)(立花左近、CC BY-SA 3.0)、[道沿いの門](https://commons.wikimedia.org/wiki/File:Sounzenji,Temple,Odawara_-_panoramio.jpg)(ikm、CC BY-SA 3.0)
   - Flickr(CCライセンス): cyberwonk さんの [本堂](https://www.flickr.com/photos/cyberwonk/25450041351/)・[梵鐘](https://www.flickr.com/photos/cyberwonk/15079307583/)・[惣門](https://www.flickr.com/photos/cyberwonk/53016542698/)
@@ -67,6 +70,7 @@ python scripts/prep_dem.py          # 地形TINの抽出
 python scripts/fetch_photo.py       # 航空写真
 python scripts/build_geometry.py    # 材質別ジオメトリ・経路・樹木
 blender -b --python scripts/blender_build.py   # GLB (Draco) 出力
+# 上の2つは sh scripts/rebuild.sh でまとめて実行できます(橋の高さが変わると橋の部品も作り直します)
 sh scripts/parts.sh                 # 車・橋・小物の部品 (Blender)
 node scripts/e2e.mjs http://localhost:5173/    # 操作テスト
 ```

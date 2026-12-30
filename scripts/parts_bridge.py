@@ -95,6 +95,15 @@ def build(i, style):
                 b = g(x); h = .9; island(p, x, -.6, b, 3.0, 7.2, h, hi); pier(p, x, 0, z(x)-.78, b+h, .85, 2.3, hi)
             p.box((L*.04, .9, z(0)+.3), (.42, .42, .5), CD, 10, .05 if hi else 0); p.cyl((L*.04, .9, z(0)+.5), (L*.04, .9, z(0)+1.7), .035, WHT, 3, 10)
             for k in (1, -1): p.lathe([(0, k*.012), (.24, k*.012)], "#b5161b", 3, 24, Matrix.Translation((L*.04-.02, .9, z(0)+1.7)) @ Matrix.Rotation(math.pi/2, 4, "Y")); p.lathe([(0, k*.016), (.17, k*.016)], "#ecebe6", 3, 24, Matrix.Translation((L*.04-.02, .9, z(0)+1.7)) @ Matrix.Rotation(math.pi/2, 4, "Y"))
+        elif style in ("sanmai", "sanmaif"):      # 三枚橋: 桁橋+焦茶の縦格子の高欄(Mapillaryの写真で確認)
+            f = style == "sanmaif"; h = .7 if f else 1.1; girders(p, L, hw, z, h, 2 if f else 5, hi); [abut(p, x, 0, hw, z(x), g(x), s) for x, s in ((0, 1), (L, -1))]; C, E_ = "#39291f", "#2e211a"; sl = lambda y, h_, w_, t_, c_: beam(p, (0, y, z(0)+h_), (L, y, z(L)+h_), w_, t_, c_, 14)
+            for s in (1, -1):
+                y = s*(hw-.11); H_ = 1.12 if f else .98; beam(p, (0, y, z(0)+.12), (L, y, z(L)+.12), .26, .22, CON, 10, .02 if hi else 0); sl(y, H_, .09, .07, C); sl(y, .32, .045, .045, E_); sl(y, H_-.16, .04, .04, E_)
+                for x in np.linspace(.1, L-.1, int(L/2)+1): p.box((x, y, z(x)+.2+H_/2-.1), (.08, .08, H_-.1), C, 14, .008 if hi else 0)
+                if hi:
+                    for x in np.arange(.25, L-.1, .14): p.box((x, y, z(x)+H_/2+.13), (.022, .022, H_-.34), E_, 0)
+                for x in (0, L): p.box((x, y, z(x)+.62), (.42, .4, 1.3), "#8f8a7c", 10, .04 if hi else 0); p.box((x, y, z(x)+1.31), (.5, .48, .1), "#7c776a", 10, .02 if hi else 0)
+            x = L*.5; pier(p, x, 0, z(x)-.24-h, g(x), .8, max(1, hw*.8), hi)
         elif style in ("globe", "lantern"):
             girders(p, L, hw+.4, z, .5, 3, hi, .4); arch(p, L, hw, z, hi, 5.6 if style == "globe" else 4.6, style); [abut(p, x, 0, hw+.5, z(x), g(x), s) for x, s in ((0, 1), (L, -1))]
         else:
@@ -111,11 +120,11 @@ def build(i, style):
                 else: tube_rail(p, L, s*(hw-.1), z, hi, BRN if style == "brown" else MET, (.35, .6, .85, 1.1) if style == "brown" else (.45, .75, 1.05), 1.8 if style == "brown" else 2.2, .024 if style == "brown" else .04)
             n = int(L/20)
             for k in range(1, n+1):
-                x = L*k/(n+1); b = g(x)
+                x = L*k/(n+1)-(4.6 if style == "yumoto" and k == 3 else 0); b = g(x)      # 川沿いの小道をふさがない
                 if z(x)-b > 2.2: pier(p, x, 0, z(x)-.24-h, b, .7, max(1, hw*.8), hi, ped=z(x)-b > 4)
         if hw > 1.9 and style != "ajisai" and d["kind"] not in ("trunk", "unclassified", "secondary", "service"):      # 取付部のすき間をふさぐ踏掛版
             for x0, x1, zg, ze in ((-3.2, .1, d["ge"][0]-d["z"][0], z(0)), (L+3.2, L-.1, d["ge"][1]-d["z"][0], z(L))): beam(p, (x0, 0, max(zg+.05, ze-.12)-.3), (x1, 0, ze+.062-.3), hw*2+2.2, .6, "#4a4a49", 0)
         return p
     return go
-STYLE = {"bra": (0, "yumoto"), "brb": (1, "bal"), "brc": (2, "metal"), "brd": (3, "lantern"), "bre": (4, "metal"), "brf": (5, "metal"), "brg": (6, "metal"), "brh": (7, "globe"), "bri": (8, "metal"), "brj": (9, "metal"), "brk": (10, "brown"), "brl": (17, "ajisai"), "brm": (18, "metal"), "brn": (24, "bal")}
-JOBS = {n: build(i, s) for n, (i, s) in STYLE.items()}
+STYLE = {"bra": "yumoto", "brb": "bal", "brc": "metal", "brd": "lantern", "bre": "metal", "brf": "metal", "brg": "metal", "brh": "globe", "bri": "metal", "brj": "metal", "brk": "brown", "brl": "ajisai", "brm": "metal", "brn": "bal", "bro": "sanmai", "brp": "sanmaif"}
+JOBS = {d["name"]: build(i, STYLE[d["name"]]) for i, d in enumerate(D) if d.get("name")}

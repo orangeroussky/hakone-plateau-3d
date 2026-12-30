@@ -78,18 +78,18 @@ for i in range(nb):      # 一般の建物は同じ色が並ばないように�
     q_ = lambda k: zlib.crc32(b"%s%d" % (k, i)) % 1000/1000
     t_ = [(1.0, 1.0, .97), (.93, .98, 1.05), (1.06, .98, .90), (.98, 1.0, .98), (1.05, .96, .93), (.90, .93, .96)][int(q_(b"h")*6)]; v_ = .80+.38*q_(b"v"); c_ = np.array(style[i][1])*t_*v_; g_ = c_.mean(); c_ = g_+(c_-g_)*(.45+.8*q_(b"s")); style[i] = (style[i][0], tuple(np.clip(c_, .04, .92).round(3).tolist()), *style[i][2:])
 json.dump([[s_[0], *s_[1], *s_[2], int(shop[i]), int(nF[i])] for i, s_ in enumerate(style)], open(ROOT/"public/facades.json", "w"))
-SIGN = []; hw = 5.0; arc = 0; NRT = unary_union([street, R])
+RX_ = unary_union([R, LOOPL]); SIGN = []; hw = 5.0; arc = 0; NRT = unary_union([street, R])
 def yaw(n): return round(float(np.arctan2(n[0], -n[1])), 3)
 def sign(text, p, z, n, w, h, st_, off=.18): SIGN.append([text, *v3(*(np.asarray(p)+np.asarray(n)*off), z), yaw(n), round(w, 2), round(h, 2), st_])
 def flat(w_):
     i, p0, p1, n, zl, zh, L_, e0, e1 = w_; return (i, p0, p1, n, zl, min(e0, e1), L_, abs(e0-e1) < .4 and zh-min(e0, e1) < .4)
 KAI = int(np.hypot(cen[:, 0]+442.6, cen[:, 1]+432.1).argmin())
 OFFT = unary_union([LineString(g) for _, t, g, _ in W if t.get('highway') in ('unclassified', 'residential', 'service', 'tertiary', 'secondary')]+[R.difference(TR.buffer(4))])
-TRZ = unary_union([R, box(-45, -400, 60, -315)]).buffer(85); shapely.prepare(TRZ); TRN = {i for i in range(nb) if area[i] > 3 and corebox.contains(foot[i].centroid) and TRZ.intersects(foot[i])}      # 立体の縁を付ける棟(trim.py)
+TRZ = unary_union([R, LOOPL, box(-45, -400, 60, -315)]).buffer(85); shapely.prepare(TRZ); TRN = {i for i in range(nb) if area[i] > 3 and corebox.contains(foot[i].centroid) and TRZ.intersects(foot[i])}      # 立体の縁を付ける棟(trim.py)
 front = {}      # 建物 -> 道路に面する最長の壁
 for w_ in WP:
     w_ = flat(w_)
-    i, p0, p1, n, zl, zh, Lw, lev = w_; s_ = style[i]; mid = (p0+p1)/2; near = R.distance(Point(mid))
+    i, p0, p1, n, zl, zh, Lw, lev = w_; s_ = style[i]; mid = (p0+p1)/2; near = RX_.distance(Point(mid))
     if not corebox.contains(Point(mid)): continue
     q = np.array(NRT.interpolate(NRT.project(Point(mid))).coords[0]) if NRT.geom_type != "MultiLineString" else np.array(shapely.ops.nearest_points(NRT, Point(mid))[0].coords[0]); dv = q-mid; dd = np.hypot(*dv); face = dd < 26 and dv@n/max(dd, .1) > .6 and zl < B0[i]+2.5
     if face and zh-zl > 2 and (i not in front or Lw > front[i][6]): front[i] = w_

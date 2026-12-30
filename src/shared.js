@@ -1,21 +1,24 @@
 import * as THREE from 'three';
 import { HQ } from './quality.js';
 export const BASE = import.meta.env.BASE_URL;
-export const CORE = { x0: -852, z0: -348, w: 1200, h: 1152 }; // 地形コア範囲 (x東, z南)
+export const CORE = { x0: -852, z0: -348, w: 1440, h: 1152 }; // 地形コア範囲 (x東, z南)
 // 全材質で共有するuniform。時間帯の変化はここを書き換えるだけで反映される
 export const U = {
   uTime: { value: 0 }, uNight: { value: 0 }, uLit: { value: .5 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
   uFogC: { value: new THREE.Color() }, uFogS: { value: new THREE.Color() }, uFogD: { value: .0004 },
-  uLight: { value: null }, uNoise: { value: null }, uFac: { value: null }, uFlow: { value: null }, uText: { value: null }, uGoal: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4() }
+  uLight: { value: null }, uNoise: { value: null }, uFac: { value: null }, uFlow: { value: null }, uWays: { value: null }, uText: { value: null }, uGoal: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4() }
 };
 const FRAG = /* glsl */`
-uniform float uTime,uNight,uLit,uFogD; uniform vec3 uSun,uFogC,uFogS,uGoal; uniform sampler2D uLight,uNoise,uFlow,uText; varying vec3 vWP;
+uniform float uTime,uNight,uLit,uFogD; uniform vec3 uSun,uFogC,uFogS,uGoal; uniform sampler2D uLight,uNoise,uFlow,uWays,uText; varying vec3 vWP;
 float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+const vec2 CO=vec2(${CORE.x0}.,${CORE.z0}.),CS=vec2(${CORE.w}.,${CORE.h}.);
 vec4 nz(vec2 p){return texture2D(uNoise,p);}
 vec2 h22(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xx+a.yz)*a.zy);}
 // 玉石: x=縁の暗さ y=石ごとの乱数 zw=ふくらみの傾き
 vec4 cobble(vec2 p){vec2 i=floor(p),f=fract(p),bo=vec2(0.);float a=9.,b=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=h22(i+g)*.75+.125,r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h21(i+g+7.);bo=r;}else if(d<b)b=d;}return vec4(smoothstep(.02,.3,sqrt(b)-sqrt(a)),id,bo);}
-vec4 flow(){vec2 q=(vWP.xz-vec2(-852.,-348.))/vec2(1200.,1152.);vec3 t=texture2D(uFlow,clamp(q,0.,1.)).rgb*2.-1.;float l=length(t.xy);return vec4(t.xy/max(l,.01),clamp(l*2.-1.,0.,1.),t.z*31.9);}
+// 舗装の縁までの距離・車線中心からの距離・舗装の新旧
+vec3 ways(){vec3 t=texture2D(uWays,clamp((vWP.xz-CO)/CS,0.,1.)).rgb;return vec3((t.r*255.-128.)*.08,t.g*8.02,t.b);}
+vec4 flow(){vec2 q=(vWP.xz-CO)/CS;vec3 t=texture2D(uFlow,clamp(q,0.,1.)).rgb*2.-1.;float l=length(t.xy);return vec4(t.xy/max(l,.01),clamp(l*2.-1.,0.,1.),t.z*31.9);}
 vec3 lampGlow(float h){vec2 q=(vWP.xz-vec2(${CORE.x0}.,${CORE.z0}.))/vec2(${CORE.w}.,${CORE.h}.);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return vec3(0.);
  return texture2D(uLight,q).r*exp(-max(h,0.)*.28)*vec3(1.,.52,.2)*uNight;}
 `;
