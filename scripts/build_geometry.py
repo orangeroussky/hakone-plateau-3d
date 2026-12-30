@@ -109,7 +109,7 @@ def lift(Z):
     return Z
 CZ = np.where(shapely.contains_xy(ROAD.buffer(.8), CX, CY)&~shapely.contains_xy(WATER, CX, CY), lift(CZ), CZ)
 _LS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/loop.py', encoding='utf-8').read().split('#==')[1:]}; exec(_LS['TERRAIN'])
-_FS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/falls.py', encoding='utf-8').read().split('#==')[1:]}; exec(_FS['TERRAIN'])      # 玉簾の滝
+_FS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/falls.py', encoding='utf-8').read().split('#==')[1:]}; _GS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/garden.py', encoding='utf-8').read().split('#==')[1:]}; exec(_FS['TERRAIN'])      # 玉簾の滝
 # 外縁を粗い格子へ線形補間し継ぎ目を消す
 k = OSTEP//CSTEP; ocore = LinearNDInterpolator
 def snap(edge):
@@ -201,7 +201,7 @@ for k in OVER:
 _kp = [j for j in range(len(walls)) if int(wuv3[j].flat[0]*2048) not in OVER]; walls, wuv, wuv2, wuv3 = ([a_[j] for j in _kp] for a_ in (walls, wuv, wuv2, wuv3)); _kr = ~np.isin(rid, OVER); roofs, rid, incore = roofs[_kr], rid[_kr], incore[_kr]
 WP = [q for q in WP if q[0] not in OVER]
 exec(open(ROOT/"scripts/sounji.py", encoding="utf-8").read())      # 早雲寺一帯
-_TS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/takumi.py', encoding='utf-8').read().split('#==')[1:]}; exec(_TS['CUT'])      # 匠海
+_TS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/takumi.py', encoding='utf-8').read().split('#==')[1:]}; exec(_TS['CUT']); _KS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/kagosei.py', encoding='utf-8').read().split('#==')[1:]}; exec(_KS['CUT'])      # 匠海・籠淸
 put("wall", np.concatenate(walls), np.concatenate(wuv), np.concatenate(wuv2), np.concatenate(wuv3)); bl = np.array(bl)
 log("buildings", len(foot), "LOD2", nl2, "基部と地形の差 median/5%/95%", np.percentile(bl[:, 2]-bl[:, 5], [50, 5, 95]).round(2))
 FOOT = unary_union(foot+SJ_SOLID); footc = FOOT.intersection(corebox)
@@ -454,6 +454,6 @@ loc = dict(crs="origin=station front; x=east, y=up, z=south; 1 unit = 1 m", orig
 exec(open(ROOT/'scripts/details.py', encoding='utf-8').read().split('#==PART2')[1])
 json.dump(loc, open(ROOT/"public/locations.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 json.dump(dict(lamps=[v3(l[0], l[1], z)+[round(float(l[2]), 2)] for l, z in zip(lamps, lz)], lanterns=[v3(*l, z) for l, z in zip(lan, laz)], buildings=[[round(float(q), 1) for q in (b[0], b[2], -b[1], b[3])] for b in bl if corebox.contains(Point(b[:2]))]), open(ROOT/"public/scatter.json", "w"))
-exec(_HS['END']); exec(_TS['END'])
+exec(_HS['END']); exec(_TS['END']); exec(_KS['END'])
 exec(open(ROOT/"scripts/route_check.py", encoding="utf-8").read())
 np.savez(DATA/"build.npz", **OUT); print({k: loc[k] for k in ("origin", "start", "goal", "routeLength")}); print("goal bldg match dist", np.hypot(bl[gi, 0]-gc.x, bl[gi, 1]-gc.y))

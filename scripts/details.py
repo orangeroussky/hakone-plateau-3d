@@ -223,4 +223,4 @@ if gw_:
     sign("|月の宿 紗ら", a_-tn*.27, zg_+1.9, n, .42, 2.0, 8, 1.56)
 exec(open(ROOT/"scripts/street.py", encoding="utf-8").read())
 exec(open(ROOT/'scripts/trim.py', encoding='utf-8').read())
-DT, DU = np.concatenate(DT), np.concatenate(DU); gl_ = abs(DU[:, 0, 0]*32-17.5) < .4; put("detail", DT[~gl_], DU[~gl_]); put("glass", DT[gl_], DU[gl_]); json.dump(SIGN, open(ROOT/"public/signs.json", "w", encoding="utf-8"), ensure_ascii=False); log("signs", len(SIGN), {k_: sum(1 for s_ in style if s_[0] == k_) for k_ in range(11)})
+DT, DU = np.concatenate(DT), np.concatenate(DU); gl_ = abs(DU[:, 0, 0]*32-17.5) < .4; put("detail", DT[~gl_], DU[~gl_]); put("glass", DT[gl_], DU[gl_]); json.dump(kg_sign(SIGN), open(ROOT/"public/signs.json", "w", encoding="utf-8"), ensure_ascii=False); log("signs", len(SIGN), {k_: sum(1 for s_ in style if s_[0] == k_) for k_ in range(11)})

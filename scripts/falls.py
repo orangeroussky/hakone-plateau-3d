@@ -20,13 +20,13 @@ def rockT(t, v):
     """玉簾の滝の岩壁: v=0(池の中)→.7(落ち口)→1(奥の棚) → (n, z)"""
     t, v = np.broadcast_arrays(np.asarray(t, float), np.asarray(v, float)); a = np.clip(v/.7, 0, 1); b = np.clip((v-.7)/.3, 0, 1); sd = ss(6.2, 11.5, np.abs(t+1.0)); top = 8.35-5.6*sd+.5*(fbm(t*.5, t*0+3.3)-.5); z = -1.1+(top+1.1)*a; n = -1.45-.17*np.maximum(z, 0)-3.2*sd-6.4*b
     c, r = vor(t*.62+.4*vn(t*.7, z*.7), z*.85, 1.); c2, r2 = vor(t*1.5, z*1.9+.3, 5.); k = 1-b*.75
-    n = n+k*((r-.5)*.95*c+(r2-.5)*.36*c2+(fbm(t*.42, z*.4, 7)-.5)*1.5+(fbm(t*3.1, z*3.1, 8)-.5)*.16)+1.25*np.exp(-((t-1.75)**2/.62+(z-4.35)**2/.42))+.7*np.exp(-((t+6)**2/1.5+(z-1)**2/1.2)); z = z+b*(.5+.35*(fbm(t*.9, n*.6, 4)-.5))+.22*(r2-.5)*c2*(1-a)*0
+    n = n+k*((r-.5)*.95*c+(r2-.5)*.36*c2+(fbm(t*.42, z*.4, 7)-.5)*1.5+(fbm(t*3.1, z*3.1, 8)-.5)*.22+.20*((lambda m: ss(.0, .6, m)*ss(1., .72, m))(np.mod(z*1.05+.35*vn(t*.8, z*.3, 14)*2, 1))-.5)*(.4+.6*vn(t*.6, z*.5, 15))-.06*np.exp(-((vor(t*2.6+.5*vn(t*2, z*2, 16), z*3.3, 17.)[0])/.35)**2))+1.25*np.exp(-((t-1.75)**2/.62+(z-4.35)**2/.42))+.7*np.exp(-((t+6)**2/1.5+(z-1)**2/1.2)); z = z+b*(.5+.35*(fbm(t*.9, n*.6, 4)-.5))+.22*(r2-.5)*c2*(1-a)*0
     return n, FGZ+z
 def profH(s): return np.interp(s, [-1, 0, 1.6, 3.2, 5.4, 8.5, 12, 16.5, 20], [30.8, 31.5, 33.3, 35.6, 37.6, 40.0, 42.2, 44.6, 46.6])
 def rockH(t, s):
     """飛烟の滝: 石を積んだ段々の滝。s=奥行き(0=池, 18=上)"""
     t, s = np.broadcast_arrays(np.asarray(t, float), np.asarray(s, float)); w = 4.6-.14*s; sd = ss(0, 3.2, np.abs(t)-w); c, r = vor(t*.95+.2*vn(s, t), s*.95, 2.); c2, r2 = vor(t*2.0, s*2.1, 6.)
-    return s, profH(s)-sd*(.5+.25*np.minimum(s, 8))+c*(.25+.75*r)*.75+c2*r2*.22+(fbm(t*.6, s*.6, 3)-.5)*.5-.35*np.exp(-(t/1.7)**2)
+    return s, profH(s)-sd*(.5+.25*np.minimum(s, 8))+np.sqrt(np.clip(1-(1-c)**2, 0, 1))*(.25+.75*r)*.70+np.sqrt(np.clip(1-(1-c2)**2, 0, 1))*r2*.24+(fbm(t*4.2, s*4.2, 9)-.5)*.10+(fbm(t*.6, s*.6, 3)-.5)*.5-.35*np.exp(-(t/1.7)**2)
 #==TERRAIN
 exec(_FS['SHAPE'])
 def _fz(m, z): CZ[m] = z[m] if np.ndim(z) else z
@@ -43,16 +43,14 @@ _n2, _t2 = _nt(FH_C, FH_N, FH_T); _s = -_n2; _m = (_s > .4)&(_s < 20)&(np.abs(_t
 CZ[shapely.contains_xy(FPOND.buffer(.9), CX, CY)] = 30.8; CZ[shapely.contains_xy(FHPOOL.buffer(.5), CX, CY)] = 31.0
 _q = _samp(FSTEP, .5); _hc = RegularGridInterpolator((cy, cx), CZ, bounds_error=False, fill_value=None); FSZ = gaussian_filter1d(np.maximum.accumulate(_hc(_q[:, ::-1])), 5, mode="nearest"); FSZ[:9] = np.minimum(FSZ[:9], np.linspace(FGZ+.05, FSZ[9], 9)); FSZ = np.maximum.accumulate(FSZ); FSTEP_ = LineString(_q)
 _pt = shapely.points(CX.ravel(), CY.ravel()); _d = shapely.distance(_pt, FSTEP_); _k = np.flatnonzero(_d < 4.2); _zz = np.interp(shapely.line_locate_point(FSTEP_, _pt[_k]), np.linspace(0, FSTEP_.length, len(FSZ)), FSZ); _c = CZ.ravel().copy(); _w = np.clip((_d[_k]-2.1)/2.1, 0, 1); _far = _d[_k] > .0; _c[_k] = (_zz-.16)*(1-_w)+_c[_k]*_w; CZ = _c.reshape(CZ.shape)
-_m = np.hypot(CX-FSHR[0], CY-FSHR[1]) < 5.2; CZ[_m] = FSZ[-1]-.05; log("falls garden", "steps", round(float(FSZ[0]), 1), round(float(FSZ[-1]), 1))
+_m = np.hypot(CX-FSHR[0], CY-FSHR[1]) < 5.2; CZ[_m] = FSZ[-1]-.05; exec(_GS["TERRAIN"]); log("falls garden", "steps", round(float(FSZ[0]), 1), round(float(FSZ[-1]), 1))
 # 匠海の店内の床より下に地面を下げる
 _m = shapely.contains_xy(box(-292.5, -156, -279, -146.6), CX, CY); CZ[_m] = np.minimum(CZ[_m], 8.2)
 #==MESH
 def rk(p, z, r): FROCK.append([*v3(float(p[0]), float(p[1]), float(z)), round(float(r), 2)])
-FROCK, FGR, FFERN = [], [], []; _g1 = lambda q: float(ground(np.array([q[0]]), np.array([q[1]]))[0])
-for l_, w_, k_ in ((FPATH[0], 1.0, 1),):
-    q = _samp(l_, 1.); z = gaussian_filter1d(np.array([_g1(p) for p in q]), 1.5, mode="nearest"); m = q[:, 0] < -795; z = np.where(m, np.maximum(z, FGZ), z); way(q, z, w_, -w_, k_, .05, False)
-q = _samp(FPATH[1], .8); s = np.linspace(0, 1, len(q)); z = FGZ+.05+.42*np.sin(np.pi*np.clip(s*1.02, 0, 1)); way(q, z, .85, -.85, 2, .05, False); t, n = nrm(q)      # 池を渡る石橋(ゆるい反り)
-for sg in (1, -1): P = np.stack([np.column_stack([q+n*sg*.85, z+.06]), np.column_stack([q+n*sg*.87, z-.42])], 1); quads(P, s*10, [0, .48], 4, .5, True, sg > 0)
+exec(_GS["MESH"])
+FROCK, FGR, FFERN = [], [], []; _g1 = lambda q: float(fgz((float(q[1]), float(q[0])))) if FGA.contains(Point(q[0], q[1])) else float(ground(np.array([q[0]]), np.array([q[1]]))[0])
+q = FGQ[FGQ[:, 0] > -794]; way(q[::2], fpathz(q[::2, 0], q[::2, 1]), 1.12, -1.12, 0, .0, False)      # 庭の外の敷石の下地
 stairs(_samp(FSTEP, .5), FSZ+.05, 1.7); handrail(_samp(FSTEP, .5)[14:], FSZ[14:]+.05, .95)
 for pg, zt, r0, st in ((FPOND, FPO, (.42, .85), .6), (FHPOOL, FPW, (.35, .8), .7)):
     r = pg.buffer(1.0 if pg is FPOND else .6).exterior
@@ -75,6 +73,9 @@ for _ in range(420):
     elif k < .75: FFERN.append([*v3(*p, _g1(p)), round(float(rs_.uniform(.5, 1.0)), 2)])
     elif e_ < 2.5: rk(p, _g1(p)+.05, rs_.uniform(.3, .85))
     else: FGR.append([*v3(*p, _g1(p)), round(float(rs_.uniform(.3, .6)), 2)])
+for g_i in range(130):      # 岩棚に生えるシダと苔の株
+    t_, v_ = rs_.uniform(-9.5, 7.5), rs_.uniform(.12, .74); n0, z0 = (float(k) for k in rockT(t_, v_)); n1, z1 = (float(k) for k in rockT(t_, v_+.02))
+    if (n0-n1)/max(z1-z0, .01) > .45 and min(abs(t_-k) for k in (-5, -1.2, .8, 2.6, 4.2)) > .55: FFERN.append([*v3(*f2w(FT_C, FT_N, FT_T, n0+.02, t_), z1-.02), round(float(rs_.uniform(.4, .8)), 2)])
 PR["fern"] = [[*f[:3], round(float(rs_.uniform(0, 6.28)), 2)] for f in FFERN]
 FMAPLE = []
 for n_, t_, h_ in ((-7.5, -4, 5.2), (-8.5, 3.5, 5.6), (-5.5, 8.2, 5.8), (-3.0, -10.5, 6.2), (3.5, 11, 5.2)): p = f2w(FT_C, FT_N, FT_T, n_, t_); FMAPLE.append([p[0]*10, _g1(p)*10, -p[1]*10, h_*10, 34+int(rs_.integers(0, 40)), 112, 140, 58])
@@ -106,7 +107,7 @@ def strand(C, N, T, tt, nn, zz, ww, k, bulge=.06):
     for i in range(len(tt)-1):
         for j in range(4): a = b+i*5+j; _I.extend([a, a+5, a+1, a+1, a+5, a+6])
 for t0, t1, w0, w1, k in ((-4.4, -5.5, 1.0, 2.0, 1.), (-1.3, -1.1, .75, 1.35, 1.), (1.0, .55, .5, .9, .95), (2.35, 3.0, .5, .9, .95), (4.1, 4.3, .16, .32, .7), (-3.0, -3.15, .13, .3, .55), (-2.25, -2.3, .11, .26, .5), (.05, -.1, .1, .22, .5)):
-    v = np.r_[np.linspace(.86, .7, 7), np.linspace(.68, .07, 34)]; f = np.clip((.7-v)/.63, 0, 1); tt = t0+(t1-t0)*f**1.2+.10*np.sin(f*9+t0); ww = w0+(w1-w0)*f; n0 = np.max([rockT(tt+o*ww, v)[0] for o in (-.45, -.2, 0, .2, .45)], 0); z = np.max([rockT(tt+o*ww, v)[1] for o in (-.4, 0, .4)], 0); n0[7:] = np.maximum.accumulate(n0[7:]); n0 = np.maximum(n0, gaussian_filter1d(n0, 1.2)); z[:7] += .07; strand(FT_C, FT_N, FT_T, tt, n0+.06, z, ww, k); rk(f2w(FT_C, FT_N, FT_T, float(n0[-1])+.15, float(tt[-1])+.5), FPW-.05, .4); _S.append([*v3(*f2w(FT_C, FT_N, FT_T, float(n0[-1])+.15, float(tt[-1])), FPW), round(float(ww[-1]), 2), k])
+    v = np.r_[np.linspace(.86, .7, 7), np.linspace(.68, .07, 34)]; f = np.clip((.7-v)/.63, 0, 1); tt = t0+(t1-t0)*f**1.2+.10*np.sin(f*9+t0); ww = w0+(w1-w0)*f; n0 = np.max([rockT(tt+o*ww, v)[0] for o in (-.45, -.2, 0, .2, .45)], 0); z = np.max([rockT(tt+o*ww, v)[1] for o in (-.4, 0, .4)], 0); n0[7:] = np.maximum.accumulate(n0[7:]); n0 = np.maximum(n0, gaussian_filter1d(n0, 1.2)); z[:7] += .07; strand(FT_C, FT_N, FT_T, tt, n0+.13, z, ww, k); rk(f2w(FT_C, FT_N, FT_T, float(n0[-1])+.15, float(tt[-1])+.5), FPW-.05, .4); _S.append([*v3(*f2w(FT_C, FT_N, FT_T, float(n0[-1])+.15, float(tt[-1])), FPW), round(float(ww[-1]), 2), k])
 for t1, k in ((-2.0, .9), (-1.0, 1.), (.1, 1.), (1.0, .95), (2.1, .8)):
     s = np.linspace(17, -.3, 60); f = 1-s/17; tt = t1*(.25+.75*f)+.22*np.sin(s*1.3+t1*3); z = np.max([rockH(tt+o, s)[1] for o in (-.2, 0, .2)], 0)+.09; z = np.maximum.accumulate(z[::-1])[::-1]; strand(FH_C, FH_N, FH_T, tt, -s, z, .3+.45*f, k, .02); _S.append([*v3(*f2w(FH_C, FH_N, FH_T, .4, float(tt[-1])), FPW), .8, k])
 _pool = lambda pg, z, k: dict(z=z, k=k, t=[[round(float(a), 2), round(-float(b), 2)] for tr in _tri(pg) for a, b in tr])

@@ -17,9 +17,9 @@ def shide(p, q, w, d, hi):
     for i in range(4): o = q+w*(.07*(i % 2)-.035+.035*i)+z*(.13*i)+d*.02*(i % 2); p.quad([o-w*.07, o+w*.07, o+w*.07+z*.17, o-w*.07+z*.17], "#f6f5f0", 3)
 def cliffs(hi):
     p = Part(); K = lambda C, N, T, n, t, z: (*(f2w(C, N, T, n, t)-FT_C), z-FGZ)
-    ts = np.linspace(-12.5, 10.5, 128 if hi else 40); vs = np.r_[np.linspace(0, .7, 58 if hi else 18), np.linspace(.72, 1, 14 if hi else 6)]; T, V = np.meshgrid(ts, vs, indexing="ij"); n, z = rockT(T, V); X = f2w(FT_C, FT_N, FT_T, n, T)-FT_C
+    ts = np.linspace(-12.5, 10.5, 230 if hi else 44); vs = np.r_[np.linspace(0, .7, 104 if hi else 20), np.linspace(.72, 1, 18 if hi else 6)]; T, V = np.meshgrid(ts, vs, indexing="ij"); n, z = rockT(T, V); X = f2w(FT_C, FT_N, FT_T, n, T)-FT_C
     F = p.grid([[(X[i, j, 0], X[i, j, 1], z[i, j]-FGZ) for j in range(len(vs))] for i in range(len(ts))], "#2b2320", 28)
-    ts = np.linspace(-8.2, 8.2, 82 if hi else 28); vs = np.linspace(-.9, 18.5, 98 if hi else 34); T, V = np.meshgrid(ts, vs, indexing="ij"); s, z = rockH(T, V); X = f2w(FH_C, FH_N, FH_T, -s, T)-FT_C
+    ts = np.linspace(-8.2, 8.2, 128 if hi else 30); vs = np.linspace(-.9, 18.5, 150 if hi else 36); T, V = np.meshgrid(ts, vs, indexing="ij"); s, z = rockH(T, V); X = f2w(FH_C, FH_N, FH_T, -s, T)-FT_C
     p.grid([[(X[i, j, 0], X[i, j, 1], z[i, j]-FGZ) for j in range(len(vs))] for i in range(len(ts))], "#5a554b", 22)
     A, B = np.array(K(FT_C, FT_N, FT_T, .7, -8.3, FGZ+3.4)), np.array(K(FT_C, FT_N, FT_T, -1.2, 4.6, FGZ+7.7)); u = np.linspace(0, 1, 46 if hi else 14); pts = [A+(B-A)*k-np.array([0, 0, 1.05*4*k*(1-k)*.6]) for k in u]; rope(p, pts, .10, hi)      # しめ縄: 左の木から右上へ
     for k in (.14, .32, .5, .68, .86):
@@ -59,16 +59,16 @@ def shrine(hi):
     p.box((0, -2.9, 2.45), (2.9, .13, .17), "#b5372a", 0, b); p.box((0, -2.9, 3.02), (3.4, .2, .16), "#b5372a", 0, b); p.box((0, -2.9, 3.14), (3.6, .28, .09), "#22201f", 0, b); p.box((0, -2.9, 2.74), (.3, .1, .42), "#3b2a1e", 0)
     return p
 def fern(hi):
+    """弓なりの葉軸に細い小葉が並ぶシダ"""
     import random; R = random.Random(4); p = Part()
-    for i in range(11 if hi else 6):
-        a = i*2.4; l = R.uniform(.35, .6); d = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-d.y, d.x, 0)); pt = lambda t: d*(l*t)+Vector((0, 0, .34*t-.42*t*t+.03)); c = R.choice(("#3f6a2c", "#557f36", "#345a27", "#6a8f3f"))
+    for i in range(13 if hi else 6):
+        a = i*2.4; l = R.uniform(.34, .62); up = R.uniform(.30, .50); d = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-d.y, d.x, 0)); pt = lambda t: d*(l*t)+Vector((0, 0, up*t-(up+.14)*t*t+.02)); c = R.choice(("#38592a", "#47692f", "#2d4a24", "#5a7638"))
         if hi:
-            for k in range(8):
-                t = .1+.11*k; w = .15*math.sin(min(1, t*1.15)*math.pi)**.7+.02
-                for g in (-1, 1): q = pt(t); p.quad([q, pt(t+.075), pt(t+.09)+s*g*w+Vector((0, 0, -.02)), pt(t+.03)+s*g*w*.96+Vector((0, 0, -.02))], c, 0)
-        else: p.quad([pt(0), pt(.5)+s*.12, pt(1), pt(.5)-s*.12], c, 0)
-    if hi:
-        for i in range(5): a = R.uniform(0, 6.28); q = Vector((math.cos(a)*.22, math.sin(a)*.22, R.uniform(.22, .36))); [p.quad([q, q+Vector((math.cos(b)*.035-.01, math.sin(b)*.035, .012)), q+Vector((math.cos(b+.6)*.05, math.sin(b+.6)*.05, .016)), q+Vector((math.cos(b+1.1)*.035, math.sin(b+1.1)*.035, .012))], "#e4c22e", 3) for b in np.arange(5)*1.256]
+            for k in range(6): q, r = pt(k/6), pt((k+1)/6); p.quad([q-s*.003, q+s*.003, r+s*.002, r-s*.002], "#5b5a30", 0)
+            for k in range(15):
+                t = .14+.057*k; w = .115*math.sin(min(1, (t-.05)*1.12)*math.pi)**.75+.008; q, r = pt(t), pt(t+.036)
+                for g in (-1, 1): m = pt(t+.03)+s*g*w*.55+Vector((0, 0, .006)); e = pt(t+.055)+s*g*w+Vector((0, 0, -.022)); p.quad([q, r, m+(r-q)*.42, m-(r-q)*.30], c, 0); p.quad([m-(r-q)*.30, m+(r-q)*.42, e+(r-q)*.06, e-(r-q)*.06], c, 0)
+        else: p.quad([pt(0), pt(.5)+s*.10, pt(1), pt(.5)-s*.10], c, 0)
     return p
 def toro(hi):
     """石灯籠"""

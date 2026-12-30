@@ -40,8 +40,11 @@
 
 - **箱根湯本駅の中**(改札階・西口の階段・ホームへの階段): 出入口・階段・店の位置は OpenStreetMap、改札口と天井・掲示のようすは Wikimedia Commons の写真を目視で参考にしました。推定したもの: 店・カフェ・旅行センターの内装、細かな寸法と配置、ホームへつながる床。
 - **国道1号の線路沿い**: 石垣・白い柵・架線柱・踏切2か所。線路と踏切の位置は OpenStreetMap。推定したもの: 踏切の機器、石垣と石段の寸法、植え込み。
-- **玉簾の滝・飛烟の滝(天成園の庭)**: 滝・池・小道の位置は OpenStreetMap、姿は公開写真を参考にしました。推定したもの: 岩の凹凸、池の縁石、植栽、足湯の東屋、玉簾神社の社殿と石段、夜の照明、鯉と鴨の数。裏山の木は見た目を補うために足したものです。
+- **玉簾の滝・飛烟の滝(天成園の庭)**: 滝・池・小道の位置は OpenStreetMap、姿は公開写真を参考にしました。推定したもの: 岩の凹凸、池の縁石、敷石の並び、苔・小石・落ち葉、植栽、足湯の東屋、玉簾神社の社殿と石段、夜の照明、鯉と鴨の数。裏山の木は見た目を補うために足したものです。
 - **箱根海鮮丼 匠海**: 位置と外観(黒い2階建て、木の看板、2階の窓)は Mapillary の休業時の写真を目視で参考にしました。**店内と営業中のようすは資料がなく、すべて想像です。** 両隣の建物の細部も推定です。
+- **駅の券売機・窓口まわり**: 赤い帯の光る看板、クリーム色の壁と割り肌タイルの腰壁、白いカウンター、赤いベルトの仕切り、大画面の列は公開写真を目視で参考にしました。推定したもの: 券売機の台数・並び・画面・投入口の形、張り紙の内容。運賃は確認できないため、路線図には駅名だけを載せています。
+- **籠淸 みつき店**(湯本702): 位置は OpenStreetMap、外観は Mapillary、1階の揚げかまぼこ売り場と2階「かまぼこ横丁」のようすは記事の写真を目視で参考にしました。推定したもの: 間取りと什器の配置、みやげ物売り場、2階とデッキのつなぎ方。看板はふつうの書体で、ロゴは入れていません。品名と値段は取材記事の時点のものです。
+- 籠淸の参考ページ: [箱根ナビ](https://www.hakonenavi.jp/spot/1282) / [ウォーカープラス](https://www.walkerplus.com/article/1440567/) / [FMヨコハマ](https://www.fmyokohama.jp/parkcity/2024/06/post-139.html) / [たびうらら](https://www.tabiulala.com/odahako/spot304/) / [aumo](https://aumo.jp/articles/21216)
 - 参考にしたページ: [マップル 玉簾の滝](https://www.mapple.net/spot/14017148/) / [箱根ジオパーク](https://www.hakone-geopark.jp/area-guide/hakone3/012tamadarenotaki.html) / [ニッポン旅マガジン](https://tabi-mag.jp/kn0140) / [天成園](https://www.tenseien.co.jp/en/facilities.html) / [Commons 玉簾の滝](https://commons.wikimedia.org/wiki/File:191102_Tamadare-no-taki_Hakone_Japan01s.jpg) / [Commons 飛烟の滝](https://commons.wikimedia.org/wiki/File:191102_Hien-no-taki_Hakone_Japan01s5.jpg) / [Commons 改札口](https://commons.wikimedia.org/wiki/File:Hakone-Yumoto_Gate.JPG) / [箱根ナビ](https://www.hakonenavi.jp/transportation/station/hakone-yumoto) / [Mapillary](https://www.mapillary.com/app/?pKey=294056685582150)。写真そのものは使っていません。
 
 ## 操作と画質

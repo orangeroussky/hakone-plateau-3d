@@ -195,6 +195,6 @@ for x0, y0, x1, y1, n_c in LOTROW:      # 枠線と車
     for k in range(nb_):
         q = a_+u_*k*pt_+m_*rs_.normal(0, .12)
         if rs_.random() < .84 and FOOT.distance(Point(q)) > 2.2: prop("car", q, sz_(q)+.045, along(m_)+(np.pi if rs_.random() < .5 else 0)+rs_.normal(0, .015), int(rs_.choice([4, 1, 2, 2, 6, 4, 1])), int(rs_.choice([0, 0, 0, 1, 1, 2, 3, 4, 5, 6])))
-exec(_HS['MESH']); exec(_TS['MESH'])
+exec(_HS['MESH']); exec(_TS['MESH']); exec(_KS['MESH'])
 _ns = dict(globals()); exec(_RS['MESH'], _ns); HEDGE = _ns['HEDGE']; exec(_FS['MESH']); FH_ = HEDGE[:]      # 変数名がぶつからないよう別の名前空間で実行
 _f = lambda a: np.asarray(a, np.float32); put("lane", _f(LA), _f(LU), _f(LK)); put("mason", _f(MA), _f(MU), _f(MK)); put("collider", _f(CO_))
