@@ -11,6 +11,7 @@ import { Lamps, makeGoal, makeSigns } from './scatter.js';
 import { makeProps } from './props.js';
 import { loadParts } from './parts.js';
 import { makeWindows } from './windows.js';
+import { makeGrass } from './grass.js';
 import { Rain } from './rain.js';
 import { Controls } from './controls.js';
 import { HQ, switchQuality } from './quality.js';
@@ -34,7 +35,7 @@ async function start() {
   const atm = new Atmosphere(renderer, scene), trees = new Trees(scene, tb), lamps = new Lamps(scene, (sc.twins = [...pd.twin, ...(pd.lamp3 || []).map(l => Object.assign([...l], { river: 1 }))], sc.lamps = sc.lamps.filter(l => !sc.twins.some(t => Math.hypot(t[0] - l[0], t[2] - l[2]) < 14)), sc), loc.goal.building), props = makeProps(scene, pd, parts), wins = await makeWindows(scene), goal = (makeSigns(scene, sg), makeGoal(scene, loc)), ctl = new Controls(cam, canvas, ground, wall, loc.route);
 
   const falls = await makeFalls(scene, BASE, parts);
-  const rain = new Rain(scene, [...trees.near, ...trees.chunks, goal.ring, goal.label].filter(Boolean)), rb = $('#rain'), setRain = (v, now) => { rain.on = v; if (now) rain.k = v ? .999 : .001; rb.textContent = v ? '雨をやませる' : '雨を降らせる'; rb.setAttribute('aria-pressed', v); }; rb.addEventListener('click', () => setRain(!rain.on)); setRain(Q.get('rain') === '1', true);
+  const grass = await makeGrass(scene, ctl, mesh), rain = new Rain(scene, [...trees.near, ...trees.chunks, goal.ring, goal.label].filter(Boolean)), rb = $('#rain'), setRain = (v, now) => { rain.on = v; if (now) rain.k = v ? .999 : .001; rb.textContent = v ? '雨をやませる' : '雨を降らせる'; rb.setAttribute('aria-pressed', v); }; rb.addEventListener('click', () => setRain(!rain.on)); setRain(Q.get('rain') === '1', true);
   const label = t => t < 4.5 ? '深夜' : t < 6 ? '夜明け' : t < 10.5 ? '朝' : t < 14 ? '昼' : t < 16 ? '午後' : t < 18.25 ? '夕方' : t < 23.5 ? '夜' : '深夜';
   const slider = $('#time'), pres = [...document.querySelectorAll('#presets button')]; let tNow = 15.5, tTo = null;
   const show = t => { const m = Math.round(t * 60), h = Math.floor(m / 60); $('#clock').value = `${h}:${String(m % 60).padStart(2, '0')} ${label(t)}`; pres.forEach(b => b.classList.toggle('on', Math.abs(b.dataset.t - t) < .02)); };
@@ -52,13 +53,13 @@ async function start() {
   const frame = now => {
     if (want) { pr = want; want = 0; resize(); } /* 描く直前に変える(描いた後に変えると1コマ黒くなる) */ const raw = (now - last) / 1000, dt = Math.min(raw, .05); last = now; U.uTime.value += dt; if (tTo !== null) { const d = tTo - tNow, s = Math.sign(d) * Math.min(Math.abs(d), Math.max(1.6, Math.abs(d) * 4) * dt); const t = Math.abs(d) < .01 ? tTo : tNow + s; if (t === tTo) tTo = null; slider.value = t; setTime(t); }
     ctl.update(dt); const p = cam.position, alt = Math.max(0, p.y - ctl.groundY); cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); const half = Math.min(650, 95 + alt * 2.4); foc.copy(p).addScaledVector(fwd, half * .62); foc.y = ctl.groundY;
-    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); props.update(p); wins.update(p); extra?.update(p); falls.update(cam); rain.update(dt, renderer, p, ctl.groundY, atm); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
+    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); props.update(p); grass.update(p, alt); wins.update(p); extra?.update(p); falls.update(cam); rain.update(dt, renderer, p, ctl.groundY, atm); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
     if (now - st0 > 1500) { $('#stat').textContent = `${canvas.width}×${canvas.height}・${Math.round((frames - sf) * 1000 / (now - st0))}fps`; st0 = now; sf = frames; }
     if (now - hud > 200) { hud = now; const g = loc.goal.position, d = Math.hypot(p.x - g[0], p.z - g[2]); $('#dist').textContent = d < 12 ? '到着' : Math.round(d) + ' m'; }
     if (post) { goal.label.material.color.setScalar(1.7 / renderer.toneMappingExposure); post.render(); } else renderer.render(scene, cam); frames++;
     if (raw < .25) { acc += raw; fr++; } if (fr >= (HQ ? 45 : 90)) { const f = acc / fr, span = acc; acc = fr = 0; if (!Q.has('fixed')) { const lo = post && !post.ao ? .85 : prMin, n = f > 1 / 36 ? Math.max(Math.min(lo, pr), pr - .2) : f < 1 / 50 ? Math.min(cap, pr + .15) : pr; if (n < pr - .01) { cap = Math.max(prMin, pr - .1); calm = 0; if (probe) hold = Math.min(90, hold * 2); probe = false; } else if (f < 1 / 54 && cap < prMax && pr >= cap - .01) { calm += span; if (calm > hold) { calm = 0; probe = true; cap = Math.min(prMax, cap + .15); } } /* 余裕が続いたら画質の上限を少しずつ戻す。戻して重くなるたびに次まで長く待つ */ else if (post && pr <= prMin + .01 && f > 1 / 30) post.ao = false; if (Math.abs(n - pr) > .01) want = n; if (post && n > 1.3) post.ao = true; } }
   };
-  window.__app = { THREE, scene, cam, ctl, atm, loc, setTime, setMode, setRain, rain, goGoal, goStart, renderer, HQ, post, extra, get frames() { return frames; }, info: () => ({ ...renderer.info.render, pr }) };
+  window.__app = { grass, THREE, scene, cam, ctl, atm, loc, setTime, setMode, setRain, rain, goGoal, goStart, renderer, HQ, post, extra, get frames() { return frames; }, info: () => ({ ...renderer.info.render, pr }) };
   frame(performance.now()); renderer.setAnimationLoop(frame); $('#bar').value = 1; $('#load').classList.add('done'); window.__ready = true;
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('#load').classList.remove('done'); $('#msg').textContent = '描画が停止しました。ページを再読み込みしてください'; });
 }

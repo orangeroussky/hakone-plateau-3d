@@ -180,7 +180,7 @@ for p_, sg in (((-112, -73), 1), ((-215, -122), -1)):      # 路面の「40」(�
         for q in Q_: mark(c[i_]+nn[i_]*sg*1.52, d[i_]*sg, nn[i_]*sg, [(x, y+cx_) for x, y in q]); paintc[-1] = np.full_like(np.asarray(paintc[-1], float), .9)
 for p in ((-58, -44), (-59.5, -45.2), (-61, -46.4), (-62.5, -47.6), (18, 3), (19.5, 4.2)): q = np.array(p, float); FOOT.contains(Point(q)) or prop("cone", q, sz_(q)+.02, 0)
 for q in np.linspace(12, RL.length-12, 34):       # マンホール
-    p = np.array(RL.interpolate(q).coords[0])+rs_.uniform(-1.6, 1.6, 2); dk.contains(Point(p)) or not ROAD.buffer(-.6).contains(Point(p)) or prop('manhole', p, sz_(p)+.028, 0)
+    p = np.array(RL.interpolate(q).coords[0])+rs_.uniform(-1.6, 1.6, 2); dk.contains(Point(p)) or not ROAD.buffer(-.6).contains(Point(p)) or prop('manhole', p, *(lambda gx, gy: (sz_(p)+.022, np.arctan2(gy, gx), round(float(np.arctan(np.hypot(gx, gy))), 3), 1.))((sz_(p+[.4, 0])-sz_(p-[.4, 0]))/.8, (sz_(p+[0, .4])-sz_(p-[0, .4]))/.8))
 for q in ():
     p = np.array(RL.interpolate(q).coords[0])+rs_.uniform(-1.2, 1.2, 2); z_ = sz_(p)+.03; an = np.linspace(0, 2*np.pi, 13)
     if not dk.contains(Point(p)): paint.append(np.array([[[*p, z_], [p[0]+.33*np.cos(u), p[1]+.33*np.sin(u), z_], [p[0]+.33*np.cos(v_), p[1]+.33*np.sin(v_), z_]] for u, v_ in zip(an[:-1], an[1:])])); paintc.append(np.full((12, 3, 2), [.5, .5]))

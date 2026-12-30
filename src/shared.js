@@ -24,6 +24,9 @@ vec4 tz(vec3 p,vec3 w){${HQ ? 'return nz(p.xz)*w.y+nz(p.xy+.37)*w.z+nz(p.zy+.71)
 // 玉石: x=縁の暗さ y=石ごとの乱数 zw=ふくらみの傾き
 vec4 cobble(vec2 p){vec2 i=floor(p),f=fract(p),bo=vec2(0.);float a=9.,b=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=h22(i+g)*.75+.125,r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h21(i+g+7.);bo=r;}else if(d<b)b=d;}return vec4(smoothstep(.02,.3,sqrt(b)-sqrt(a)),id,bo);}
 float peb(vec2 p,float th){vec2 i=floor(p),f=fract(p)-.5;float h=h21(i),k=fract(h*57.);return step(th,h)*smoothstep(.40,.28,length(f*vec2(1.+k*.8,1.5-k*.5)+(k-.5)*.18));}
+float pebj(vec2 p,float th){vec2 i=floor(p),f=fract(p)-.5;float h=h21(i),k=fract(h*57.),a=k*6.3;f-=(h22(i+3.)-.5)*.42;f=mat2(cos(a),sin(a),-sin(a),cos(a))*f;return step(th,h)*smoothstep(.31,.22,length(f*vec2(1.+k*.5,1.4-k*.3)));}
+// 吹付け・塗り壁の細かい粒と気泡 (p=壁に沿った位置, k=近さ)
+float rough_(vec2 p,float k){float a=nz(p*1.3).g,b=nz(p*4.1).g,c=nz(p*${HQ ? '9.7' : '7.3'}).g;return mix(1.,(.89+.22*a)*(.76+.48*b)*(.70+.60*c)*(1.-.35*pebj(p*19.,.90)),k);}
 // 舗装の縁までの距離・車線中心からの距離・舗装の新旧
 vec3 ways(){vec3 t=texture2D(uWays,clamp((vWP.xz-CO)/CS,0.,1.)).rgb;return vec3((t.r*255.-128.)*.08,t.g*8.02,t.b);}
 vec4 flow(){vec2 q=(vWP.xz-CO)/CS;vec3 t=texture2D(uFlow,clamp(q,0.,1.)).rgb*2.-1.;float l=length(t.xy);return vec4(t.xy/max(l,.01),clamp(l*2.-1.,0.,1.),t.z*31.9);}
