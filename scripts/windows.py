@@ -7,7 +7,7 @@ for q_ in WP:
     i, p0, p1, n_, zl, zh = q_[:6]; Lw = q_[6]; zt = min(q_[7], q_[8]); S_ = style[i][0]; mid = (p0+p1)/2
     dN = NEARL.distance(LineString([p0, p1])); h = HS[i]; ev = min(max(hh_[i], 2.6), 60); L_ = min(max(Lw, .5), 100)
     if dN > 75 or Lw < 1.5 or S_ in (2, 3, 4, 9): continue
-    nF_ = int(nF[i]); fh = ev/nF_; cw = {1: 3.7, 5: 5.2, 6: 4.6, 7: 1.85, 8: 2.5, 10: 3.1, 12: 3.4, 13: 4.2, 14: 4.6}.get(S_, 2.1+1.2*fr1(h*17.3)); nc = max(1, int(L_/cw)); cw = L_/nc; t_ = (p1-p0)/np.hypot(*(p1-p0)); yw = face_(n_); acc = [v**1.2 for v in style[i][2]]
+    nF_ = int(nF[i]); fh = ev/nF_; cw = {1: 3.7, 5: 5.2, 6: 4.6, 7: 1.85, 8: 2.5, 10: 3.1, 11: 3.6, 12: 3.4, 13: 4.2, 14: 4.6}.get(S_, 2.1+1.2*fr1(h*17.3)); nc = max(1, int(L_/cw)); cw = L_/nc; t_ = (p1-p0)/np.hypot(*(p1-p0)); yw = face_(n_); acc = [v**1.2 for v in style[i][2]]
     zg_ = float(ground(*(mid+n_*.4)[:, None])[0]); hid = [unary_union([foot[j] for j in FT.query(LineString([p0, p1]).buffer(1.5)) if j != i])][0]
     for fy in range(nF_):
         for fx in range(nc):
@@ -19,6 +19,7 @@ for q_ in WP:
             elif S_ == 6: rc, kind, col = (.05, .34, .95, .78), 3, [.02]*3
             elif S_ == 13: rc = (.3, .42, .7, .86); ex = r1 >= .25
             elif S_ == 14: rc, kind = (.06, .34, .94, .86), 3
+            elif S_ == 11 and L_ > 11 and fx < nc-1.5: rc, kind, col = (.06, .34, .94, .86), 3, [.42, .43, .44]
             elif S_ == 8: rc, kind = (.18, .24, .82, .84), 4
             elif S_ == 10: rc = (.22, .1, .78, .8) if gf else (.26, .34, .74, .78); ex = r1 >= .38; kind = 2; col = [.45]*3 if fr1(h*3.3) < .4 else [.05, .045, .04]
             else: continue

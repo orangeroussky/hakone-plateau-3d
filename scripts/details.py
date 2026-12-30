@@ -140,10 +140,10 @@ for w_ in WP:
         if (old_ or mid[0] <= -78 and zlib.crc32(b"c%d" % i) % 5 > 0) and dd > 5 and (old_ or clr_ and TR.distance(Point(mid)) < 11):
             o1 = max(2.9, min(6.4, dd-3.75)); prism(p0, p1, n, 0, o1, zg_+3.4, zg_+3.5, 6 if old_ else 9, zg_+3.38); prism(p0, p1, n, 0, o1, zg_+3.3, zg_+3.36, 0 if old_ else 10); prism(p0, p1, n, o1, o1+.08, zg_+2.98, zg_+3.5+(0 if old_ else .35*(i % 2)), 0 if old_ else 13); [prism(p0+(p1-p0)*t_/Lw-(p1-p0)/Lw*.3, p0+(p1-p0)*t_/Lw+(p1-p0)/Lw*.3, n, o1*.5-.3, o1*.5+.3, zg_+3.2, zg_+3.3, 12) for t_ in np.arange(1.5, Lw-.4, 3)]; arc += 1
             for t_ in np.arange(.4, Lw, 4.5): pp = p0+(p1-p0)*t_/Lw+n*(o1-.15); post(pp[0], pp[1], zg_-.4, zg_+3.36, .12 if old_ else .1, 3 if old_ else 4)
-        else: prism(p0, p1, n, 0, min(1.5, max(.5, dd-4)), zg_+3.05, zg_+3.13, 7 if s_[0] == 6 else [7, 11, 9, 4, 6, 8][zlib.crc32(b"a%d" % i) % 6], zg_+2.6)
+        else: prism(p0, p1, n, 0, min(1.5, max(.5, dd-4)), zg_+3.05, zg_+3.13, 7 if s_[0] == 6 else 13 if s_[0] in (11, 14) else [7, 11, 9, 4, 6, 8][zlib.crc32(b"a%d" % i) % 6], zg_+2.6)
 log("arcade", arc, "detail walls", len(DT))
 # ---------- 看板 (店名はOSMに登録された名称) ----------
-for (x_, y_), tx_, st_, w__, h__, dz_, a_, o_ in [((-66, -82), "マイアミ", 14, 3.0, .8, 1.5, .62, .06), ((-84, -65), "|箱根のお月さま。", 4, 1.15, 4.6, 8.6, .12, .2), ((-84, -65), "箱根のお月さま。", 19, 3.0, 1.0, 3.2, .3, .2)]:
+for (x_, y_), tx_, st_, w__, h__, dz_, a_, o_ in [((-66, -82), "マイアミ", 14, 3.0, .8, 1.5, .62, .06), ((-84, -65), "|箱根のお月さま。", 4, 1.0, 3.6, 7.6, .93, .2), ((-84, -65), "箱根の／お月さま。", 21, 2.1, 2.9, 3.0, .86, .25)]:
     i = int(np.hypot(cen[:, 0]-x_, cen[:, 1]-y_).argmin())
     if i in front: q = front[i]; sign(tx_, q[1]+(q[2]-q[1])*a_, B0[i]+FH[i]*(int(nF[i])-1)+.03 if st_ == 14 else q[5]-dz_, q[3], w__, h__, st_, o_)
 done = {KAI}      # 開雲の看板は下で柱の間に縦書きで付ける

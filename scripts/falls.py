@@ -92,8 +92,8 @@ for _ in range(5200):
     c = _r2.random() < .62; h_ = _r2.uniform(11, 19) if c else _r2.uniform(7, 12); _pts.append(q); FHILL.append([q[0]*10, float(zz[0])*10-3, -q[1]*10, h_*10, _r2.uniform(5, 30) if c else _r2.uniform(36, 95), *((58, 84, 44) if c else (int(_r2.integers(84, 118)), int(_r2.integers(104, 124)), 50))])
 log("falls hill trees", len(FHILL)); FMAPLE += FHILL
 # 岩壁を歩いて抜けない当たり判定
-for a_, b_ in zip(np.linspace(-9, 7, 9)[:-1], np.linspace(-9, 7, 9)[1:]): coll(f2w(FT_C, FT_N, FT_T, -1.2, a_), f2w(FT_C, FT_N, FT_T, -1.2, b_), FPW-1, FPW-1, 5)
-for a_, b_ in ((-6.5, -3), (-3, 0), (0, 3), (3, 6.5)): coll(f2w(FH_C, FH_N, FH_T, -.4, a_), f2w(FH_C, FH_N, FH_T, -.4, b_), FPW-1, FPW-1, 5)
+for a_, b_ in zip(np.linspace(-15, 7, 12)[:-1], np.linspace(-15, 7, 12)[1:]): coll(f2w(FT_C, FT_N, FT_T, 1.0, a_), f2w(FT_C, FT_N, FT_T, 1.0, b_), FPW-1, FPW-1, 14)
+for a_, b_ in ((-6.5, -3), (-3, 0), (0, 3), (3, 6.5)): coll(f2w(FH_C, FH_N, FH_T, .2, a_), f2w(FH_C, FH_N, FH_T, .2, b_), FPW-1, FPW-1, 14)
 for x, y in ((-808.2, -427.9), (-815.4, -426.9), (-825.6, -450.2), (-797.6, -421.6), (-801.8, -442.0)): prop("toro", (x, y), _g1((x, y)), rs_.uniform(0, 6))
 _k = np.array([.857, -.515]); FA = np.array([-828.2, -446.])
 STATION.update(fl0=[float(FT_C[0]), FGZ, -float(FT_C[1]), 0, float(FT_C[0]), -float(FT_C[1])], ash=[float(FA[0]), _g1(FA)+.02, -float(FA[1]), along(np.array([.7071, .7071])), float(FA[0]), -float(FA[1])], shr=[float(FSHR[0]), float(FSZ[-1]), -float(FSHR[1]), 0, float(FSHR[0]), -float(FSHR[1])], tkm=[float(TKP[0]), TKZ, -float(TKP[1]), 0, float(TKP[0]+5), -float(TKP[1])])

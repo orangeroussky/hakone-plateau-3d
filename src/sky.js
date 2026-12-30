@@ -40,11 +40,11 @@ export class Atmosphere {
     u.sunPosition.value.copy(this.sun); u.rayleigh.value = .85 + 1.35 * gold; u.mieCoefficient.value = .0035 + .005 * gold; u.cloudCoverage.value = .36 + .08 * gold;
     const [cr, cg, cb, ci] = ramp([[-1.2, [1, .22, .06, 0]], [1.5, [1, .33, .1, 1.5]], [6, [1, .52, .24, 2.7]], [14, [1, .76, .52, 4.1]], [28, [1, .91, .78, 5.0]], [55, [1, .96, .9, 5.4]]], alt);
     const day = alt > -1.2, moon = ss(-6, -11, alt) * 0 + (1 - ss(-11, -5, alt)); this.lightDir.copy(day ? this.sun : this.moon); if (day && this.lightDir.y < .02) this.lightDir.setY(.02).normalize();
-    this.light.color.setRGB(...(day ? [cr, cg, cb] : [.5, .66, 1])); this.light.intensity = day ? ci : .6 * moon;
+    this.light.color.setRGB(...(day ? [cr, cg, cb] : [.5, .66, 1])); this.light.intensity = day ? ci : .95 * moon;
     const dark = 1 - ss(-13, -3, alt); this.nightMat.uniforms.k.value = dark; this.starMat.uniforms.k.value = 1 - ss(-12, -5, alt); this.stars.visible = this.starMat.uniforms.k.value > .01; this.dome.visible = dark > .001;
     this.stars.quaternion.setFromAxisAngle(new THREE.Vector3(0, Math.sin(LAT), -Math.cos(LAT)), -(t / 24) * Math.PI * 2);
-    this.r.toneMappingExposure = ramp([[-14, [1.12]], [-6, [1.25]], [-1, [1.3]], [3, [1.05]], [8, [.72]], [25, [.5]], [50, [.45]]], alt)[0]; this.scene.environmentIntensity = ramp([[-12, [2.6]], [-3, [2.0]], [4, [1.5]], [14, [.92]], [30, [.72]]], alt)[0];
-    U.uNight.value = t > 12 ? ss(17.2, 18.1, t) : 1 - ss(5.1, 5.85, t); const lt = t < 12 ? t + 24 : t; U.uLit.value = ramp([[17, [.42]], [20, [.58]], [22.5, [.46]], [25, [.2]], [28, [.13]], [30, [.3]]], lt)[0];
+    this.r.toneMappingExposure = ramp([[-14, [1.5]], [-6, [1.4]], [-1, [1.3]], [3, [1.05]], [8, [.72]], [25, [.5]], [50, [.45]]], alt)[0]; this.scene.environmentIntensity = ramp([[-12, [4.4]], [-3, [2.3]], [4, [1.5]], [14, [.92]], [30, [.72]]], alt)[0];
+    U.uNight.value = t > 12 ? ss(16.8, 17.9, t) : 1 - ss(5.1, 5.85, t); const lt = t < 12 ? t + 24 : t; U.uLit.value = ramp([[17, [.42]], [20, [.58]], [22.5, [.46]], [25, [.2]], [28, [.13]], [30, [.3]]], lt)[0];
     U.uFogD.value = ramp([[-10, [.00042]], [2, [.00058]], [20, [.00028]], [50, [.00015]]], alt)[0]; if (t !== this.st || !this.rain) { this.light.shadow.needsUpdate = true; this.st = t; }
     const w = this.rain, x = this.r.toneMappingExposure, l = ramp([[-13, [.034]], [-6, [.075]], [-1, [.30]], [5, [.62]], [18, [.86]], [40, [.95]]], alt)[0] / x; this.ov.value.set(l * .965, l * .99, l * 1.03, w);
     if (w) { this.light.intensity *= 1 - .93 * w; this.light.color.lerp(new THREE.Color(1, 1, 1), w); this.nightMat.uniforms.k.value *= 1 - w; this.starMat.uniforms.k.value *= 1 - w; this.scene.environmentIntensity *= 1 + .12 * w; U.uFogD.value += w * (.0016 - U.uFogD.value); U.uLit.value = Math.min(1, U.uLit.value + .12 * w); }

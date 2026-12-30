@@ -16,15 +16,17 @@
     <div id="presets"><button data-t="6.5">朝 <small>6:30</small></button><button data-t="12">昼 <small>12:00</small></button><button data-t="17.25">夕方 <small>17:15</small></button><button data-t="20.5">夜 <small>20:30</small></button></div></div>
   <input id="time" type="range" min="0" max="24" step="0.01" value="15.5" aria-label="時刻 0:00から24:00">
 </header>
-<button id="mode" class="glass" aria-live="polite">散歩モード</button>
+<button id="mode" class="glass"><span>歩く</span><span>飛ぶ</span></button>
 <div id="hud" class="glass"><span>月の宿 紗ら まで</span><b id="dist">--</b></div>
 <button id="quality" class="glass">画質</button>
 <button id="rain" class="glass" aria-pressed="false">雨を降らせる</button>
+<button id="clean" class="glass">景色だけ</button>
+<button id="go" class="glass" aria-expanded="false" aria-controls="warp">行き先を選ぶ</button>
 <div id="stick" class="stick" aria-label="移動"><i></i><span>移動</span></div>
 <div id="look" class="stick" aria-label="視点"><i></i><span>視点</span></div>
 <div id="help" class="glass"><b>クリックで見回し開始</b>　マウス: 視点　W A S D: 移動　Shift: 走る　Esc: 終了</div>
 <div id="lift" hidden><button id="up" class="glass" aria-label="上昇">▲<small>上昇</small></button><button id="down" class="glass" aria-label="下降">▼<small>下降</small></button></div>
-<nav id="warp"><button id="toStart" class="glass">駅へ戻る</button><button id="toRiver" class="glass">川沿いへ</button><button id="toHall" class="glass">駅の中へ</button><button id="toKagosei" class="glass">籠淸へ</button><button id="toTakumi" class="glass">匠海へ</button><button id="toFalls" class="glass">玉簾の滝へ</button><button id="toSounji" class="glass">早雲寺へ</button><button id="toGoal" class="glass">目的地へワープ</button></nav>
+<nav id="warp"><button id="toStart" class="glass">駅へ戻る</button><button id="toRiver" class="glass">川沿いへ</button><button id="toHall" class="glass">駅の中へ</button><button id="toKagosei" class="glass">籠淸へ</button><button id="toTakumi" class="glass">匠海へ</button><button id="toFalls" class="glass">玉簾の滝へ</button><button id="toSounji" class="glass">早雲寺へ</button><button id="toGoal" class="glass">月の宿 紗らへ</button></nav>
 <footer id="credit">3D都市モデル: 国土交通省 <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">Project PLATEAU</a>（箱根町 2020年度）を加工 ／ 写真: <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a> ／ 地図: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors<br>窓・樹木・街灯・水面の質感は推定による演出です</footer>
 <div id="load"><div><h1>箱根湯本 3D さんぽ</h1><p id="msg">街を読み込んでいます</p><progress id="bar" max="1" value="0"></progress></div></div>
 <script type="module" src="/src/main.js"></script>

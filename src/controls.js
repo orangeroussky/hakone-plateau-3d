@@ -18,7 +18,7 @@ export class Controls {
   floor(x, z, feet) { let y = this.hit(x, z, feet + 2.1); if (y === -Infinity || y < feet - 6) { const t = this.hit(x, z, feet + 60); if (t > -Infinity && (y === -Infinity || t > feet && t < feet + 12)) y = t; } return y; }
   place(p, yaw, pitch = 0) { this.yaw = yaw; this.pitch = pitch; const y = this.floor(p[0], p[2], p[1]); this.groundY = y > -Infinity ? y : p[1]; this.cam.position.set(p[0], this.groundY + EYE, p[2]); this.vel.set(0, 0, 0); }
   setMode(m) { this.mode = m; if (m === 'walk') { const c = this.cam.position, y = this.hit(c.x, c.z, 900); if (y > -Infinity) this.groundY = y; } else this.cam.position.y += .5; }
-  onRoute(p) { return this.route.some(r => (r[0] - p.x) ** 2 + (r[2] - p.z) ** 2 < 6.5); }
+  onRoute(p) { return this.route.some(r => Math.abs(r[1] - this.groundY) < 2 && (r[0] - p.x) ** 2 + (r[2] - p.z) ** 2 < 6.5); }
   blocked(p, d) { if (this.onRoute(p)) return null; for (const h of [.45, 1.2]) { this.ray.set(new THREE.Vector3(p.x, this.groundY + h, p.z), d); this.ray.far = .55; const i = this.ray.intersectObjects(this.walls, false)[0]; if (i) return i; } return null; }
   update(dt) {
     { const v = this.lk, l = v.length(), g = Math.pow(l, .8); this.lv.lerp(v, 1 - Math.exp(-dt * 16)); if (l || this.lv.length() > .004) this.turn(this.lv.x * g * 2.5 * dt || 0, this.lv.y * g * 1.6 * dt || 0); }
@@ -27,7 +27,7 @@ export class Controls {
     if (fly) { const alt = Math.max(0, p.y - this.groundY), sp = 16 + Math.min(alt, 300) * .22; w.multiplyScalar(Math.cos(this.pitch) * .85 + .15); w.y = -y * Math.sin(this.pitch); w.y += up * .7; this.vel.lerp(w.multiplyScalar(sp), 1 - Math.exp(-dt * 4)); p.addScaledVector(this.vel, dt);
       p.x = THREE.MathUtils.clamp(p.x, -1700, 1000); p.z = THREE.MathUtils.clamp(p.z, -1150, 1150); const g = this.hit(p.x, p.z, 900); if (g > -Infinity) this.groundY = g; p.y = THREE.MathUtils.clamp(p.y, this.groundY + 1.5, 750); }
     else { this.vel.lerp(w.multiplyScalar(k.ShiftLeft ? 12 : 5.2), 1 - Math.exp(-dt * 9)); const v = new THREE.Vector3(this.vel.x, 0, this.vel.z), L = v.length(); if (L > .02) { const d = v.clone().divideScalar(L), h = this.blocked(p, d); if (h) { const n = h.face.normal.clone(); n.y = 0; n.normalize(); if (n.dot(v) > 0) n.negate(); v.addScaledVector(n, -v.dot(n)); if (v.lengthSq() > .01 && this.blocked(p, v.clone().normalize())) v.set(0, 0, 0); }
-        const nx = THREE.MathUtils.clamp(p.x + v.x * dt, -850, 580), nz = THREE.MathUtils.clamp(p.z + v.z * dt, -340, 797), y = this.floor(nx, nz, this.groundY); if (y > -Infinity) { p.x = nx; p.z = nz; this.groundY = y; } }
+        const nx = THREE.MathUtils.clamp(p.x + v.x * dt, -850, 580), nz = THREE.MathUtils.clamp(p.z + v.z * dt, -340, 797), try_ = (a, b) => { const y = this.floor(a, b, this.groundY); if (y === -Infinity || y < this.groundY - 1.2 || y > this.groundY + 1.1) return false; p.x = a; p.z = b; this.groundY = y; return true; }; /* 1m以上の段差からは落ちず、縁に沿って滑る */ try_(nx, nz) || try_(nx, p.z) || try_(p.x, nz); }
       p.y += (this.groundY + EYE - p.y) * (1 - Math.exp(-dt * 14)); }
   }
 }
