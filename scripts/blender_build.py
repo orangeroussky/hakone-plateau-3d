@@ -16,7 +16,7 @@ M = {
  "wall": mat("wall_window_emissive", (.72, .68, .6), .82, emis=(.02, .012, .005)),   # 窓明かりはWeb側シェーダーで時間制御
  "glass": mat("glass_rail", (.2, .35, .34), .1), "detail": mat("detail_parts", (.5, .48, .44), .7),
  "paint": mat("road_paint", (.8, .8, .78), .8), "walk": mat("sidewalk", (.4, .36, .3), .9), "road": mat("road_asphalt", (.085, .087, .092), .93), "water": mat("water", (.03, .09, .085), .08), "bridge_deck": mat("bridge_deck", (.11, .11, .115), .9),
- "lane": mat("lane", (.4, .38, .34), .9), "mason": mat("mason", (.4, .4, .38), .9), "collider": mat("collider", (1, 0, 1), 1),
+ "lane": mat("lane", (.4, .38, .34), .9), "mason": mat("mason", (.4, .4, .38), .9), "hfloor": mat("hall_floor", (1, 0, 1), 1), "collider": mat("collider", (1, 0, 1), 1),
  "bridge_side": mat("bridge_concrete", (.46, .45, .42), .85), "rail_bed": mat("rail_ballast", (.22, .19, .165), 1), "rail": mat("rail_steel", (.4, .38, .36), .35, .9)}
 for name, m in M.items():
     p = Z[name+"_p"].reshape(-1, 3); layers = [Z[name+s].reshape(-1, 2) for s in ("_uv", "_uv2", "_uv3") if name+s in Z]

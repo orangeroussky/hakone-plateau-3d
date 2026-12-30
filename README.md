@@ -36,6 +36,14 @@
 - 駅前と商店街は Flickr の [Yuan](https://www.flickr.com/photos/js755332/43792175992/) さん・[jun560](https://www.flickr.com/photos/47741487@N06/52742335649/) さんの写真(CCライセンス)とも見比べました。
 - 資料で確かめられなかった歩行者用の橋の高欄、川の段差や石の位置、窓枠・雨樋・側溝の細部は**想像による描き込み**です。のぼりと立て看板の文字は一般的な言葉です。
 
+## 駅の中・線路・玉簾の滝・匠海について
+
+- **箱根湯本駅の中**(改札階・西口の階段・ホームへの階段): 出入口・階段・店の位置は OpenStreetMap、改札口と天井・掲示のようすは Wikimedia Commons の写真を目視で参考にしました。推定したもの: 店・カフェ・旅行センターの内装、細かな寸法と配置、ホームへつながる床。
+- **国道1号の線路沿い**: 石垣・白い柵・架線柱・踏切2か所。線路と踏切の位置は OpenStreetMap。推定したもの: 踏切の機器、石垣と石段の寸法、植え込み。
+- **玉簾の滝・飛烟の滝(天成園の庭)**: 滝・池・小道の位置は OpenStreetMap、姿は公開写真を参考にしました。推定したもの: 岩の凹凸、池の縁石、植栽、足湯の東屋、玉簾神社の社殿と石段、夜の照明、鯉と鴨の数。裏山の木は見た目を補うために足したものです。
+- **箱根海鮮丼 匠海**: 位置と外観(黒い2階建て、木の看板、2階の窓)は Mapillary の休業時の写真を目視で参考にしました。**店内と営業中のようすは資料がなく、すべて想像です。** 両隣の建物の細部も推定です。
+- 参考にしたページ: [マップル 玉簾の滝](https://www.mapple.net/spot/14017148/) / [箱根ジオパーク](https://www.hakone-geopark.jp/area-guide/hakone3/012tamadarenotaki.html) / [ニッポン旅マガジン](https://tabi-mag.jp/kn0140) / [天成園](https://www.tenseien.co.jp/en/facilities.html) / [Commons 玉簾の滝](https://commons.wikimedia.org/wiki/File:191102_Tamadare-no-taki_Hakone_Japan01s.jpg) / [Commons 飛烟の滝](https://commons.wikimedia.org/wiki/File:191102_Hien-no-taki_Hakone_Japan01s5.jpg) / [Commons 改札口](https://commons.wikimedia.org/wiki/File:Hakone-Yumoto_Gate.JPG) / [箱根ナビ](https://www.hakonenavi.jp/transportation/station/hakone-yumoto) / [Mapillary](https://www.mapillary.com/app/?pKey=294056685582150)。写真そのものは使っていません。
+
 ## 操作と画質
 
 - スマホ: 左スティックで移動、右スティックで視点(画面のスワイプでも視点を動かせます)

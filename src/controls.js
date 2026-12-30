@@ -27,7 +27,7 @@ export class Controls {
     if (fly) { const alt = Math.max(0, p.y - this.groundY), sp = 16 + Math.min(alt, 300) * .22; w.multiplyScalar(Math.cos(this.pitch) * .85 + .15); w.y = -y * Math.sin(this.pitch); w.y += up * .7; this.vel.lerp(w.multiplyScalar(sp), 1 - Math.exp(-dt * 4)); p.addScaledVector(this.vel, dt);
       p.x = THREE.MathUtils.clamp(p.x, -1700, 1000); p.z = THREE.MathUtils.clamp(p.z, -1150, 1150); const g = this.hit(p.x, p.z, 900); if (g > -Infinity) this.groundY = g; p.y = THREE.MathUtils.clamp(p.y, this.groundY + 1.5, 750); }
     else { this.vel.lerp(w.multiplyScalar(k.ShiftLeft ? 12 : 5.2), 1 - Math.exp(-dt * 9)); const v = new THREE.Vector3(this.vel.x, 0, this.vel.z), L = v.length(); if (L > .02) { const d = v.clone().divideScalar(L), h = this.blocked(p, d); if (h) { const n = h.face.normal.clone(); n.y = 0; n.normalize(); if (n.dot(v) > 0) n.negate(); v.addScaledVector(n, -v.dot(n)); if (v.lengthSq() > .01 && this.blocked(p, v.clone().normalize())) v.set(0, 0, 0); }
-        const nx = THREE.MathUtils.clamp(p.x + v.x * dt, -845, 580), nz = THREE.MathUtils.clamp(p.z + v.z * dt, -340, 797), y = this.floor(nx, nz, this.groundY); if (y > -Infinity) { p.x = nx; p.z = nz; this.groundY = y; } }
+        const nx = THREE.MathUtils.clamp(p.x + v.x * dt, -850, 580), nz = THREE.MathUtils.clamp(p.z + v.z * dt, -340, 797), y = this.floor(nx, nz, this.groundY); if (y > -Infinity) { p.x = nx; p.z = nz; this.groundY = y; } }
       p.y += (this.groundY + EYE - p.y) * (1 - Math.exp(-dt * 14)); }
   }
 }

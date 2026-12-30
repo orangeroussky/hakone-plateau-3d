@@ -216,9 +216,10 @@ for q, z_ in RIVT:      # 川岸の木立
 for u_ in np.linspace(0, 1, 11):      # 紗らの脇の竹
     q = np.array([-482.6, -447.])*(1-u_)+np.array([-483.6, -424.])*u_+rs_.uniform(-.5, .5, 2)
     if FOOT.distance(Point(q)) > .4 and not RDB.contains(Point(q)): extra.append([q[0]*10, float(ground(*q)[0])*10, -q[1]*10, rs_.uniform(55, 88), 34, 84, 108, 50])
-extra += HEDGE; _tr = sj_trees(np.concatenate([trees, np.array(extra).round().astype(np.int16)])); _wt = shapely.contains_xy(WATER.buffer(.3), _tr[:, 0]/10, -_tr[:, 2]/10); log("trees in river removed", int(_wt.sum())); _tr[~_wt].tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
+_fz = unary_union([FCLEAR, TKC]); trees = trees[~shapely.contains_xy(_fz, trees[:, 0]/10, -trees[:, 2]/10)]; extra = [e for e in extra if not _fz.contains(Point(e[0]/10, -e[2]/10))]; extra += HEDGE+FMAPLE; _tr = sj_trees(np.concatenate([trees, np.array(extra).round().astype(np.int16)])); _wt = shapely.contains_xy(WATER.buffer(.3), _tr[:, 0]/10, -_tr[:, 2]/10); log("trees in river removed", int(_wt.sum())); _tr[~_wt].tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
 surface = _surf0; put("paint", np.concatenate(paint), np.concatenate(paintc)); put("walk", np.concatenate(walk), np.concatenate(walkuv)); exec(open(ROOT/"scripts/windows.py", encoding="utf-8").read())
-exec(open(ROOT/"scripts/river.py", encoding="utf-8").read())
+exec(open(ROOT/"scripts/river.py", encoding="utf-8").read()); PR["rock"] += BROCK+FROCK; PR["grass"] += BGRASS+FGR
+for k_ in ("stall", "flag", "ac", "plant", "pipev", "pipe", "vent", "meter", "lantern", "board", "bench", "vend"): PR[k_] = [a for a in PR.get(k_, []) if not TKS.distance(Point(a[0], -a[2])) < 1.1 or (k_ == "flag" and abs(a[3]-along(_td)-.5) < .01)]; PR[k_] = [a for a in PR[k_] if not FCLEAR.contains(Point(a[0], -a[2]))]
 PR["bridge"] = {}
 for k_, i_ in bridge_ids().items():
     l_, _p, z_, L_, _k = DECKS[i_]; a_, b_ = np.array(l_.coords[0]), np.array(l_.coords[-1]); m_ = (a_+b_)/2; PR["bridge"][k_] = [round(float(q), 3) for q in (a_[0], z_[0]-Oz if False else z_[0], -a_[1], np.arctan2(*(b_-a_)[::-1]), m_[0], -m_[1])]

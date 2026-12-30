@@ -97,6 +97,7 @@ for _ in range(30):
 _m = _r&(CZ > _z+.15); log("road spikes cut", int(_m.sum()), "max", round(float((CZ-_z)[_m].max()), 2) if _m.any() else 0); CZ = np.where(_m, _z, CZ)
 _e, _ei = distance_transform_edt(~_r, return_indices=True); _m = ~_r&shapely.contains_xy(ROAD.buffer(CSTEP*1.45), CX, CY)&~inw&(np.hypot(CX+60, CY) < 260)&(_e < 1.6); CZ = np.where(_m, np.minimum(CZ, CZ[tuple(_ei)]+.3), CZ)      # 路面の三角形が擁壁側の格子点へ引っぱられないように
 # 車道橋のたもと: 川岸へ落ち込む路面を橋の高さに保つ
+_RS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/railway.py', encoding='utf-8').read().split('#==')[1:]}; _hc = RegularGridInterpolator((cy, cx), CZ, bounds_error=False, fill_value=None); _at0 = lambda q: _hc(np.asarray(q)[..., ::-1]); exec(_RS['TERRAIN'])
 _ends = []
 for _, t, g, _ in W:
     if t.get("bridge") and t.get("highway") in ("trunk", "unclassified", "secondary", "service"):
@@ -108,6 +109,7 @@ def lift(Z):
     return Z
 CZ = np.where(shapely.contains_xy(ROAD.buffer(.8), CX, CY)&~shapely.contains_xy(WATER, CX, CY), lift(CZ), CZ)
 _LS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/loop.py', encoding='utf-8').read().split('#==')[1:]}; exec(_LS['TERRAIN'])
+_FS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/falls.py', encoding='utf-8').read().split('#==')[1:]}; exec(_FS['TERRAIN'])      # 玉簾の滝
 # 外縁を粗い格子へ線形補間し継ぎ目を消す
 k = OSTEP//CSTEP; ocore = LinearNDInterpolator
 def snap(edge):
@@ -199,6 +201,7 @@ for k in OVER:
 _kp = [j for j in range(len(walls)) if int(wuv3[j].flat[0]*2048) not in OVER]; walls, wuv, wuv2, wuv3 = ([a_[j] for j in _kp] for a_ in (walls, wuv, wuv2, wuv3)); _kr = ~np.isin(rid, OVER); roofs, rid, incore = roofs[_kr], rid[_kr], incore[_kr]
 WP = [q for q in WP if q[0] not in OVER]
 exec(open(ROOT/"scripts/sounji.py", encoding="utf-8").read())      # 早雲寺一帯
+_TS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/takumi.py', encoding='utf-8').read().split('#==')[1:]}; exec(_TS['CUT'])      # 匠海
 put("wall", np.concatenate(walls), np.concatenate(wuv), np.concatenate(wuv2), np.concatenate(wuv3)); bl = np.array(bl)
 log("buildings", len(foot), "LOD2", nl2, "基部と地形の差 median/5%/95%", np.percentile(bl[:, 2]-bl[:, 5], [50, 5, 95]).round(2))
 FOOT = unary_union(foot+SJ_SOLID); footc = FOOT.intersection(corebox)
@@ -305,8 +308,7 @@ for l, pg, ze, L, kind in DECKS:      # 橋のたもとの、道路と橋面の�
             q_ = ROAD.intersection(Point(e_).buffer(13)).difference(ROADG).difference(unary_union([d[1] for d in DECKS if d[4] != "rail"]))
             if q_.area > .5: _rf.append(drape(q_.buffer(.05), RZ, .055))
 _rf.append(drape(LOTU, CZ, .04)); _rf = np.concatenate(_rf); _n = np.cross(_rf[:, 1]-_rf[:, 0], _rf[:, 2]-_rf[:, 0]); _ok = np.abs(_n[:, 2]) > .76*np.linalg.norm(_n, axis=1); _m = _rf.mean(1); _ok &= ~(shapely.contains_xy(LineString([(459.5, 68.8), (447, 36)]).buffer(16), _m[:, 0], _m[:, 1]) & (_m[:, 2] < -9.0)); log("steep road faces removed", int((~_ok).sum())); put("road", _rf[_ok])      # 斜面へ垂れた路面は地面を見せる
-rail = unary_union([LineString(g) for _, t, g, _ in W if t.get("railway") == "rail" and not t.get("bridge") and not t.get("tunnel")]).intersection(corebox)
-put("rail_bed", drape(rail.buffer(1.7).difference(WATER), CZ, .10)); rb = rail.buffer(.60).difference(rail.buffer(.50)); put("rail", drape(rb.difference(WATER), CZ, .24))
+exec(_RS['TRACK'])
 put("water", drape(WATER, WZ, 0))
 
 # ---------- 写真の補正 / 地面用インペイント ----------
@@ -452,5 +454,6 @@ loc = dict(crs="origin=station front; x=east, y=up, z=south; 1 unit = 1 m", orig
 exec(open(ROOT/'scripts/details.py', encoding='utf-8').read().split('#==PART2')[1])
 json.dump(loc, open(ROOT/"public/locations.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 json.dump(dict(lamps=[v3(l[0], l[1], z)+[round(float(l[2]), 2)] for l, z in zip(lamps, lz)], lanterns=[v3(*l, z) for l, z in zip(lan, laz)], buildings=[[round(float(q), 1) for q in (b[0], b[2], -b[1], b[3])] for b in bl if corebox.contains(Point(b[:2]))]), open(ROOT/"public/scatter.json", "w"))
+exec(_HS['END']); exec(_TS['END'])
 exec(open(ROOT/"scripts/route_check.py", encoding="utf-8").read())
 np.savez(DATA/"build.npz", **OUT); print({k: loc[k] for k in ("origin", "start", "goal", "routeLength")}); print("goal bldg match dist", np.hypot(bl[gi, 0]-gc.x, bl[gi, 1]-gc.y))

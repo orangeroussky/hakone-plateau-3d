@@ -13,9 +13,13 @@ uniform float uTime,uNight,uLit,uFogD; uniform vec3 uSun,uFogC,uFogS,uGoal; unif
 float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 const vec2 CO=vec2(${CORE.x0}.,${CORE.z0}.),CS=vec2(${CORE.w}.,${CORE.h}.);
 vec4 nz(vec2 p){return texture2D(uNoise,p);}
+// 面の向きに合わせて3方向から貼る模様 (斜めの面で筋状に伸びない)
+vec3 tpw(){vec3 n=abs(normalize(cross(dFdx(vWP),dFdy(vWP))+1e-9));${HQ ? 'n=max(n-.22,0.);return n/(n.x+n.y+n.z);' : 'return n.y>.62?vec3(0.,1.,0.):n.x>n.z?vec3(1.,0.,0.):vec3(0.,0.,1.);'}}
+vec4 tz(vec3 p,vec3 w){${HQ ? 'return nz(p.xz)*w.y+nz(p.xy+.37)*w.z+nz(p.zy+.71)*w.x;' : 'return nz(w.y>.5?p.xz:w.x>.5?p.zy+.71:p.xy+.37);'}}
 vec2 h22(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xx+a.yz)*a.zy);}
 // 玉石: x=縁の暗さ y=石ごとの乱数 zw=ふくらみの傾き
 vec4 cobble(vec2 p){vec2 i=floor(p),f=fract(p),bo=vec2(0.);float a=9.,b=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=h22(i+g)*.75+.125,r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h21(i+g+7.);bo=r;}else if(d<b)b=d;}return vec4(smoothstep(.02,.3,sqrt(b)-sqrt(a)),id,bo);}
+float peb(vec2 p,float th){vec2 i=floor(p),f=fract(p)-.5;float h=h21(i),k=fract(h*57.);return step(th,h)*smoothstep(.40,.28,length(f*vec2(1.+k*.8,1.5-k*.5)+(k-.5)*.18));}
 // 舗装の縁までの距離・車線中心からの距離・舗装の新旧
 vec3 ways(){vec3 t=texture2D(uWays,clamp((vWP.xz-CO)/CS,0.,1.)).rgb;return vec3((t.r*255.-128.)*.08,t.g*8.02,t.b);}
 vec4 flow(){vec2 q=(vWP.xz-CO)/CS;vec3 t=texture2D(uFlow,clamp(q,0.,1.)).rgb*2.-1.;float l=length(t.xy);return vec4(t.xy/max(l,.01),clamp(l*2.-1.,0.,1.),t.z*31.9);}
@@ -32,8 +36,9 @@ export function patch(mat, key, c = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG}${c.pars || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${c.color || ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${c.rough || ''}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${c.metal || ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${c.normal || ''}`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>').replace('#include <lights_physical_fragment>', `${HQ && c.bump ? `{float bh=dot(diffuseColor.rgb,vec3(.3,.59,.11)),bk=(${c.bump})*exp(-length(vWP-cameraPosition)*.05);vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec2 bg=clamp(vec2(dFdx(bh),dFdy(bh)),-.12,.12)*bk*.05;normal=normalize(abs(dt)*normal-sign(dt)*(bg.x*r1+bg.y*r2));}` : ''}\n#include <lights_physical_fragment>`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>').replace('#include <lights_physical_fragment>', `${HQ && c.bump ? `{float bh=dot(diffuseColor.rgb,vec3(.3,.59,.11)),bk=(${c.bump})*exp(-length(vWP-cameraPosition)*.05)*smoothstep(.35,1.8,length(vWP-cameraPosition));vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec2 bg=clamp(vec2(dFdx(bh),dFdy(bh)),-.12,.12)*bk*.05;normal=normalize(abs(dt)*normal-sign(dt)*(bg.x*r1+bg.y*r2));}` : ''}\n#include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined(USE_ENVMAP)&&defined(STANDARD)\n{float l=dot(irradiance,vec3(.3,.59,.11));irradiance=mix(irradiance,mix(vec3(l),irradiance,.4)*vec3(1.04,1.,.93),1.-uNight);}\n#endif`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=${c.spec || '.8'};`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${c.emis || ''}`)

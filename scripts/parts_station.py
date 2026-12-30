@@ -73,9 +73,6 @@ def base(hi):
     lim = lambda x: -88 < x < 86
     for k, l in S["tracks"].items():      # 枕木と締結まわり
         l = np.array(l)-O; s = np.r_[0, np.cumsum(np.hypot(*np.diff(l, axis=0).T))]
-        for u in (np.arange(.4, s[-1], .72) if hi else ()):
-            q = np.array([np.interp(u, s, l[:, j]) for j in (0, 1)]); r = np.array([np.interp(u+.1, s, l[:, j]) for j in (0, 1)])
-            if lim(q[0]): p.box(vec(q, zt(q[0])+.135), (.22, 2.1, .13), "#6f6a62", 10, 0, 1, Matrix.Rotation(math.atan2(*(r-q)[::-1]), 4, "Z"))
         if k == "235600773":      # 車止め
             q, r = l[0], l[1]; e = (q-r)/np.hypot(*(q-r)); R = Matrix.Rotation(math.atan2(e[1], e[0]), 4, "Z"); p.box(vec(q+e*.2, zt(q[0])+.75), (.7, 2.3, 1.5), "#a19d93", 10, .04, 1, R); p.box(vec(q-e*.17, zt(q[0])+1.0), (.06, 1.1, .32), "#b3231d", 3, 0, 1, R)
     w = np.array(S["wall"]); w[:, :2] -= O      # 山側の擁壁

@@ -189,11 +189,9 @@ if _c:
     for sg in (-1, 1):
         A_, B_, C_, D_ = P_(sg*hw, 1.5, za_), P_(0, 1.5, zm_), P_(0, -.3, zm_), P_(sg*hw, -.3, za_); up = lambda r, d: [r[0], r[1], r[2]+d]
         quad(up(A_, .1), up(B_, .1), up(C_, .1), up(D_, .1), 13); quad(A_, B_, C_, D_, 12); quad(A_, B_, up(B_, .32), up(A_, .32), 13); quad(D_, A_, up(A_, .1), up(D_, .1), 13)
-    prism(m_-tn*2.5, m_+tn*2.5, n, .02, .06, zg_-.3, zg_+4.2, 21); prism(m_-tn*2.65, m_+tn*2.65, n, .02, .22, zg_+4.2, zg_+4.45, 4)
-    for u in (-2.65, 0, 2.55): prism(m_+tn*u, m_+tn*(u+.12), n, .02, .2, zg_-.3, zg_+4.2, 4)
-    for k_ in range(15): prism(m_+tn*.2, m_+tn*2.4, n, .06, .2-.008*k_, zg_+k_*.2-.05, zg_+k_*.2+.1, 12)
-    for k_ in range(12): prism(m_-tn*2.3, m_-tn*.25, n, .06, .12, zg_+k_*.25, zg_+k_*.25+.05, 2)
-    prism(m_-tn*2.3, m_+tn*2.3, n, .1, .34, zg_+3.35, zg_+3.85, 3); prism(m_-tn*3.95, m_-tn*2.75, n, .1, 1.7, zg_-.3, zg_+1.35, 12); prism(m_-tn*3.95, m_-tn*2.75, n, 1.7, 1.78, zg_-.3, zg_+1.35, 6)
+    prism(m_-tn*2.65, m_+tn*2.65, n, .02, .22, zg_+4.2, zg_+4.45, 4)      # 中の階段が見える開口 (hall.py)
+    for u in (-2.65, 2.53): prism(m_+tn*u, m_+tn*(u+.12), n, -.1, .2, zg_-.3, zg_+4.2, 4)
+    prism(m_-tn*2.45, m_+tn*2.45, n, .1, .34, zg_+3.55, zg_+4.05, 3); prism(m_-tn*3.95, m_-tn*2.75, n, .1, 1.7, zg_-.3, zg_+1.35, 12); prism(m_-tn*3.95, m_-tn*2.75, n, 1.7, 1.78, zg_-.3, zg_+1.35, 6)
     prism(m_-tn*3.4, m_+tn*3.4, n, .02, .1, zg_+4.45, zg_+6.45, 12)
     sign("箱根湯本駅", m_, zg_+5.35, n, 4.2, .85, 9, .16)
     q_ = m_+n*3.2+tn*1.2; post(*q_, zg_-.2, zg_+3.6, .11, 4)       # 時計

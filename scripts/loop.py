@@ -2,6 +2,13 @@
 #==TERRAIN
 _lp = lambda i: LineString(byid[i][2])
 SPATH, NPATH, SDOWN, SSTEP, NSTEP = _lp(1415134300), _lp(558920245), _lp(1415134299), _lp(1415134298), _lp(558920246)
+_fw = LineString(byid[235917743][2]); _fw = _fw if _fw.coords[0][0] < _fw.coords[-1][0] else LineString(_fw.coords[::-1])      # 駅側の岸の上の歩道
+def _side(l, o, s0, s1):
+    q = np.array([l.interpolate(v).coords[0] for v in np.arange(s0, s1, 1.)]); t = np.gradient(gaussian_filter1d(q, 2.5, axis=0, mode="nearest"), axis=0); t /= np.hypot(*t.T)[:, None]; n = np.stack([t[:, 1], -t[:, 0]], 1); return q+n*o, n
+_f0, _f1 = _fw.project(Point(35.5, -3)), _fw.project(Point(106.5, 53.5)); BW, BN = _side(_fw, 0, _f0, _f1)
+_ro = np.array([max([0]+[g_.length for g_ in shapely.get_parts(LineString([p-n_*.0, p+n_*6]).intersection(ROAD)) if g_.distance(Point(p)) < .6]) for p, n_ in zip(BW, BN)]); _ro = np.clip(gaussian_filter1d(_ro, 6, mode="nearest"), .8, 2.6); BW = BW+BN*(_ro+.35)[:, None]; BWL = LineString(BW)
+_np = np.array([NPATH.interpolate(v).coords[0] for v in np.arange(0, NPATH.length+1, 2.)]); _bd = shapely.distance(shapely.points(_np), BWL); _bs = shapely.line_locate_point(BWL, shapely.points(_np)); _k = np.clip(np.minimum(_bs-1, BWL.length-1-_bs)/16, 0, 1); _k = _k*_k*(3-2*_k); _tg = np.array([np.array(BWL.interpolate(v).coords[0])+BN[int(min(v, len(BN)-1))]*4.9 for v in _bs]); _np = _np*(1-_k[:, None])+_tg*_k[:, None]
+NPATH = LineString(np.column_stack([gaussian_filter1d(_np[:, j], 2, mode="nearest") for j in (0, 1)]))      # 写真では石垣の足もとから4〜5mを通る
 R1E = _lp(252842318); FB3 = _lp(1415134307)
 LOOP = unary_union([_lp(k) for k in (130424049, 1415134329, 1415134305, 1415134299, 1415134300, 1415134298, 1415134330, 1415134307, 118554602, 558920247, 558920245, 235917743)]).intersection(box(-60, -120, 520, 150)); LOOPL = LOOP.difference(Point(20, 0).buffer(45))
 CZ0 = CZ.copy()      # 擁壁を掘る前の高さ(車道はこちらに敷く)
@@ -23,17 +30,23 @@ for i_, (p, n_) in enumerate(zip(_c, _n)):
 _k = np.flatnonzero(~np.isnan(_e)); _k = np.arange(_k[0], _k[-1]+1); _e = np.interp(np.arange(len(_e)), np.flatnonzero(~np.isnan(_e)), _e[~np.isnan(_e)]); _e = gaussian_filter1d(shapely.ops.np.median([np.roll(_e, o) for o in range(-4, 5)], 0) if False else _e, 5, mode="nearest")
 if _c[_k[0]][0] > _c[_k[-1]][0]: _k = _k[::-1]
 WTOP = _c[_k]+_n[_k]*_e[_k][:, None]; WN = _n[_k]; WC = _c[_k]; WE = _e[_k]; WZT = gaussian_filter1d(_at(CZ0, _c[_k]+_n[_k]*2.5), 5, mode="nearest")+.12; WL_ = LineString(WTOP)
-NQ, NZ = _prof(NPATH, 9); SQ, SZ_ = _prof(SPATH, 9)
+NQ, NZ = _prof(NPATH, 9); _k = np.clip((118-NQ[:, 0])/14, 0, 1); NZ = gaussian_filter1d(NZ*(1-_k)+np.minimum(NZ, gaussian_filter1d(_at(WZ, NQ+0), 9, mode='nearest')+2.0)*_k, 5, mode='nearest'); SQ, SZ_ = _prof(SPATH, 9)
 _ns = shapely.line_locate_point(NPATH, shapely.points(WTOP)); _nd = shapely.distance(shapely.points(WTOP), NPATH)
 WZB = np.where(_nd < 26, np.interp(_ns, np.linspace(0, NPATH.length, len(NZ)), NZ), np.nan); _w = _at(CZ0, WTOP+WN*8.5); WZB = np.where(np.isnan(WZB), _w, WZB); WZB = gaussian_filter1d(np.minimum(WZB+.25, WZT-2.2), 10, mode="nearest")      # 壁の足元の段の高さ
 _wl = Polygon(np.vstack([WTOP-WN*3.0, (WTOP+WN*3.4)[::-1]])).buffer(0); _wo = Polygon(np.vstack([WTOP+WN*1., (WTOP+WN*8.5)[::-1]])).buffer(0)
 _m = shapely.contains_xy(_wo, CX, CY)&~inw; _p = shapely.points(CX[_m], CY[_m]); _s = shapely.line_locate_point(WL_, _p); _d = shapely.distance(_p, WL_); _z = np.interp(_s, np.linspace(0, WL_.length, len(WZB)), WZB); CZ[_m] = _z-np.clip(_d-4.5, 0, 9)*.05
 _carve(NPATH, NZ, 2.6, 6.5); _carve(SPATH, SZ_, 2.6, 6.5)
 _m = shapely.contains_xy(_wl, CX, CY); _p = shapely.points(CX[_m], CY[_m]); CZ[_m] = np.interp(shapely.line_locate_point(WL_, _p), np.linspace(0, WL_.length, len(WZB)), WZB)-.7
+# 駅側の岸: 高い石垣と、それに沿って下りる石段(Mapillary 2018-02 の360度写真で確認)
+BZT = gaussian_filter1d(_at(CZ0, BW-BN*1.4), 3, mode="nearest")+.10; BZB = np.interp(shapely.line_locate_point(NPATH, shapely.points(BW)), np.linspace(0, NPATH.length, len(NZ)), NZ)+.12; BZB = np.minimum(BZB, BZT-1.2)
+_pt = shapely.points(CX.ravel(), CY.ravel()); _k = np.flatnonzero((shapely.distance(_pt, BWL) < 14)&~inw.ravel()); _p = _pt[_k]; _s = shapely.line_locate_point(BWL, _p); _i = np.clip(np.rint(_s).astype(int), 0, len(BW)-1); _o = ((np.column_stack([CX.ravel()[_k], CY.ravel()[_k]])-BW[_i])*BN[_i]).sum(1); _in2 = (_s > .5)&(_s < BWL.length-.5); _c = CZ.ravel().copy(); _pz = BZB[_i]
+_dn = shapely.distance(_p, NPATH); _m = _in2&(_o > -3.2)&(_o < 6.5); _c[_k[_m]] = _pz[_m]-.12-np.maximum(0, _o[_m]-5.9)*.25; _m = _in2&(_o >= 6.5); _c[_k[_m]] = np.minimum(_c[_k[_m]], _pz[_m]-.25-(_o[_m]-6.5)*.35); CZ = _c.reshape(CZ.shape)
+_hb = float(np.interp(1, [0, 1], [0, 1])); _bi = int(np.abs(BW[:, 0]-58.5).argmin()); _bn = max(9, int(np.ceil((BZT[_bi]-BZB[_bi+10])/.178*.285))); BQ = np.stack([BW[_bi+j]+BN[_bi+j]*1.55 for j in range(_bn+1)]); BQZ = np.linspace(BZT[_bi]+.02, BZB[_bi+_bn]+.04, _bn+1); log("bank stair", BQ[0].round(1).tolist(), BQ[-1].round(1).tolist(), round(float(BQZ[0]),1), round(float(BQZ[-1]),1)); log("bank wall", round(BWL.length), "h", (BZT-BZB)[::12].round(1).tolist(), "stairs", _bn, "m")
 # あじさい橋のたもとから河川敷へ下る石段 / 河川敷から三枚橋の通りへ上る石段
 def _stair(l, z0, z1): q = _samp(l, .5); return q, np.linspace(z0, z1, len(q))
-_a, _b = SDOWN.coords[0], SDOWN.coords[-1]; _fl = _a[1] < _b[1]; SDOWN = SDOWN if _fl else LineString(SDOWN.coords[::-1]); DQ, DZ = _stair(SDOWN, _af((CZ0, SDOWN.coords[0]))+.05, float(np.interp(SPATH.project(Point(SDOWN.coords[-1])), np.linspace(0, SPATH.length, len(SZ_)), SZ_))+.05); _carve(SDOWN, DZ, 3.3, 8.0, -.5, cut=.8)
-SSTEP = SSTEP if SSTEP.coords[0][1] < SSTEP.coords[-1][1] else LineString(SSTEP.coords[::-1]); _q = np.array(SSTEP.coords); _u = (_q[0]-_q[-1])/np.hypot(*(_q[0]-_q[-1])); _top = _q[0]+_u*0; TQ, TZ = _stair(LineString([_top, _q[-1]]), _af((CZ0, _top+_u*1.5))+.05, float(np.interp(SPATH.project(Point(_q[-1])), np.linspace(0, SPATH.length, len(SZ_)), SZ_))+.05); _carve(LineString([_top, _q[-1]]), TZ, 3.4, 8.0, -.5, keep=1, cut=.8)
+_a, _b = SDOWN.coords[0], SDOWN.coords[-1]; _fl = _a[1] < _b[1]; SDOWN = SDOWN if _fl else LineString(SDOWN.coords[::-1]); _sx = SDOWN.intersection(ROAD.buffer(.25)); _sx = max(SDOWN.project(Point(c_)) for g_ in shapely.get_parts(_sx) for c_ in g_.coords) if not _sx.is_empty else 0; SDOWN = shapely.ops.substring(SDOWN, min(_sx, 9), SDOWN.length);      # 石段は道の縁から始める
+DQ, DZ = _stair(SDOWN, _af((CZ0, SDOWN.coords[0]))+.05, float(np.interp(SPATH.project(Point(SDOWN.coords[-1])), np.linspace(0, SPATH.length, len(SZ_)), SZ_))+.05); _carve(SDOWN, DZ, 3.3, 8.0, -.5, cut=.8)
+SSTEP = SSTEP if SSTEP.coords[0][1] < SSTEP.coords[-1][1] else LineString(SSTEP.coords[::-1]); _q = np.array(SSTEP.coords); _u = (_q[0]-_q[-1])/np.hypot(*(_q[0]-_q[-1])); _top = _q[0]; ROAD = ROAD.difference(LineString([_q[0]-_u*.5, _q[-1]-_u*4]).buffer(4.5, cap_style='flat')); shapely.prepare(ROAD); TQ, TZ = _stair(LineString([_top, _q[-1]]), _af((CZ0, _top+_u*1.5))+.05, float(np.interp(SPATH.project(Point(_q[-1])), np.linspace(0, SPATH.length, len(SZ_)), SZ_))+.05); _carve(LineString([_top, _q[-1]]), TZ, 3.4, 8.0, -.5, keep=1, cut=.8)
 # 国道から北岸の河川敷へ、石垣に沿って下りる石段 (x=313→343)
 _i0, _i1 = int(np.abs(WTOP[:, 0]-313).argmin()), int(np.abs(WTOP[:, 0]-342).argmin()); GQ = np.stack([WTOP[k]+WN[k]*1.75 for k in range(_i0, _i1+1)]); GZ = np.linspace(WZT[_i0]+.03, WZB[_i1]+.12, len(GQ))
 log("loop", round(LOOP.length), "wall", round(WL_.length), "height", (WZT-WZB).round(1)[::40].tolist(), "stairs", (DZ[0]-DZ[-1]).round(1), (TZ[0]-TZ[-1]).round(1), (GZ[0]-GZ[-1]).round(1), "wall-path", _nd[_nd < 26].min().round(1))
@@ -71,8 +84,62 @@ def stairs(q, z, w, kind=2, rise=.165):
         (a, na), (b, nb) = at(L*i/N-.02), at(L*(i+1)/N+.02); z_ = zz(i); zn = zz(i-1) if i else z[0]; r = [np.r_[a+na*w/2, z_], np.r_[a-na*w/2, z_], np.r_[b-nb*w/2, z_], np.r_[b+nb*w/2, z_]]; quads([[r[1], r[0]], [r[2], r[3]]], [L*i/N, L*(i+1)/N], [0, w], kind, w)
         for A_, n_, z1 in ((b, nb, zz(i+1) if i < N-1 else z[-1]-.3),): quads([[np.r_[A_-n_*w/2, z_], np.r_[A_+n_*w/2, z_]], [np.r_[A_-n_*w/2, z1-.05], np.r_[A_+n_*w/2, z1-.05]]], [0, .16], [0, w], kind+.5, w, True)
         for sg in (1, -1): p_, r_ = a+na*w/2*sg, b+nb*w/2*sg; quads([[np.r_[p_, z_], np.r_[p_, z_-1.4]], [np.r_[r_, z_], np.r_[r_, z_-1.4]]], [L*i/N, L*(i+1)/N], [0, 1.4], 5, 1.4, True, sg < 0)
-way(SQ, SZ_, .85, -.85, 0); way(NQ, NZ, .8, -.8, 6)
-stairs(DQ, DZ, 1.8); stairs(TQ, TZ, 2.0); stairs(GQ, GZ, 1.5)
+way(SQ, SZ_, .8, -.8, 6); way(NQ, NZ, .75, -.75, 6)
+def bank(q, z, skip=lambda p: False):
+    """小道の川側: コンクリートの縁・玉石を張った護岸・石と草"""
+    t, n = nrm(gaussian_filter1d(q, 3, axis=0, mode="nearest")); m = np.array([WATER.distance(Point(p+k*6))-WATER.distance(Point(p-k*6)) for p, k in zip(q, n)]); n = n*np.where(np.median(m) < 0, 1, -1); d = np.full(len(q), np.nan); wl = WATER.intersection(LineString(q).buffer(16))
+    for i, (p, k) in enumerate(zip(q, n)):
+        r = LineString([p+k*1.1, p+k*15]).intersection(wl)
+        if not r.is_empty: d[i] = r.distance(Point(p))
+    ok = ~np.isnan(d)&np.array([not skip(p) for p in q]); d = np.interp(np.arange(len(d)), np.flatnonzero(~np.isnan(d)), d[~np.isnan(d)]) if ok.any() else np.full(len(q), 6.); d = gaussian_filter1d(d, 4, mode="nearest"); top = np.clip(d-5.2, 2.0, 9.0); zw = np.ravel(_at(WZ, q+n*d[:, None])); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; ok &= d > 2.6
+    zg = np.maximum(_at(CZ, q+n*top[:, None]), z-.45)+.03; bot = np.maximum(d+.5, top+1.0); zb = np.minimum(zw-.35, zg-.5); L = np.hypot(bot-top, zg-zb)
+    zl = z+.0
+    for a, b in zip(*[np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0]) == v) for v in (1, -1)]):
+        if b-a < 4: continue
+        sl = slice(a, b); P = np.stack([np.column_stack([q+n*(.80+0*d)[:, None], zl]), np.column_stack([q+n*(.80+0*d)[:, None], zl+.075]), np.column_stack([q+n*(.96+0*d)[:, None], zl+.075]), np.column_stack([q+n*(.98+0*d)[:, None], zl-.2])], 1)[sl]; quads(P, s[sl], [0, .08, .24, .5], 3, .24, True)
+        f = np.linspace(0, 1, 5); P = np.stack([np.column_stack([q+n*(top+(bot-top)*k)[:, None], np.maximum(zg+(zb-zg)*(k**1.15), _at(CZ, q+n*(top+(bot-top)*k)[:, None])+.05*(1-k))]) for k in f], 1)[sl]; quads(P, s[sl], np.stack([L*k for k in f], 1)[sl], 5, 5, True)
+        for i in range(a, b):
+            for k in np.arange(.06, 1.0, .19):
+                if rs_.random() < .62: p = q[i]+n[i]*(top[i]+(bot[i]-top[i])*(k+rs_.uniform(-.07, .07)))+t[i]*rs_.uniform(-.5, .5); BROCK.append([*v3(p[0], p[1], zg[i]+(zb[i]-zg[i])*k**1.15+rs_.uniform(-.06, .08)), round(float(rs_.uniform(.34, .78)), 2)])
+            for o in (1.35, 1.85, 2.5):
+                if o < top[i]+.4 and rs_.random() < .34: p = q[i]+n[i]*(o+rs_.uniform(-.25, .25))+t[i]*rs_.uniform(-.5, .5); BGRASS.append([*v3(*p, float(ground(*p)[0])), round(float(rs_.uniform(.35, .75)), 2)])
+            if rs_.random() < .07: p = q[i]+n[i]*(top[i]+rs_.uniform(0, 1.8)); REED.append([*v3(*p, float(ground(*p)[0])-.05), round(float(rs_.uniform(0, 6.2)), 2)])
+        for i in range(a, b):
+            if rs_.random() < .5: o = -rs_.uniform(1.0, 2.6); p = q[i]+n[i]*o; BGRASS.append([*v3(*p, float(ground(*p)[0])), round(float(rs_.uniform(.35, .8)), 2)])
+BROCK, BGRASS, REED = [], [], []
+_br = unary_union([d_[1] for d_ in DECKS]).buffer(1.0); bank(NQ, NZ, lambda p: _br.distance(Point(p)) < .1); bank(SQ, SZ_, lambda p: _br.distance(Point(p)) < .1 or SDOWN.distance(Point(p)) < 1.2)
+PR["reed"] = REED
+# 駅側の岸の石垣・天端の柵・石段
+_s = np.r_[0, np.cumsum(np.hypot(*np.diff(BW, axis=0).T))]; hB = BZT-BZB; P_ = [np.column_stack([BW+BN*o, z]) for o, z in ((-.40, BZT+.18), (.0, BZT+.18), (.0, BZT))]; quads(np.stack(P_, 1), _s, [0, .4, .58], 3, .58, True)
+f_ = np.linspace(0, 1, 4); P_ = np.stack([np.column_stack([BW+BN*(hB*.13*k)[:, None], BZT-(hB+.5)*k]) for k in f_], 1); quads(P_, _s, np.stack([(hB+.5)*k for k in f_], 1), 5, 5, True)
+_cv = [np.column_stack([BW-BN*o, BZT-.03-.0*o]) for o in (0, 1.2)]+[np.column_stack([BW-BN*o, np.ravel(_at(CZ0, BW-BN*o))-.03]) for o in (3, 5, 6.6)]; _cv = np.stack(_cv, 1); _cv = np.concatenate([np.stack([_cv[:-1, j], _cv[1:, j], _cv[1:, j+1]], 1) for j in range(4)]+[np.stack([_cv[:-1, j], _cv[1:, j+1], _cv[:-1, j+1]], 1) for j in range(4)]); _nz = np.cross(_cv[:, 1]-_cv[:, 0], _cv[:, 2]-_cv[:, 0])[:, 2]; _cv[_nz < 0] = _cv[_nz < 0][:, ::-1]; OUT["terrain_core_p"] = np.concatenate([OUT["terrain_core_p"], _cv.astype(np.float32)]); OUT["terrain_core_uv"] = np.concatenate([OUT["terrain_core_uv"], uvof(_cv, CORE).astype(np.float32)])
+stairs(BQ, BQZ, 1.7); _u0 = BW[_bi]-BW[_bi+1]; _u0 /= np.hypot(*_u0); _l0 = BQ[0]+_u0*2.0      # 石段と踊り場
+quads([[np.r_[_l0-BN[_bi]*1.95, BZT[_bi]+.05], np.r_[_l0+BN[_bi]*.85, BZT[_bi]+.05]], [np.r_[BQ[0]-BN[_bi]*1.95, BZT[_bi]+.05], np.r_[BQ[0]+BN[_bi]*.85, BZT[_bi]+.05]]], [0, 2], [0, 2.8], 3, 2.8)
+for a_, b_ in ((_l0+BN[_bi]*.85, BQ[0]+BN[_bi]*.85), (_l0-BN[_bi]*1.55, _l0+BN[_bi]*.85)):
+    quads([[np.r_[p, BZT[_bi]+.05], np.r_[p, BZT[_bi]-hB[_bi]-.4]] for p in (a_, b_)], [0, 2.2], [0, hB[_bi]+.4], 5, 5, True, True); quads([[np.r_[p, BZT[_bi]+.05], np.r_[p, BZT[_bi]-hB[_bi]-.4]] for p in (a_, b_)], [0, 2.2], [0, hB[_bi]+.4], 5, 5, True); L_ = np.hypot(*(b_-a_)); prop("bfence", (a_+b_)/2, BZT[_bi]+.05, along(b_-a_), 0, round(float(L_/2), 3)); coll(a_, b_, BZT[_bi], BZT[_bi])
+_t3, _n3 = nrm(gaussian_filter1d(BQ, 1, axis=0, mode="nearest")); _sg = 1 if (_n3[0]@BN[_bi]) > 0 else -1
+for i in range(0, len(BQ)-1, 2): j = min(i+2, len(BQ)-1); a_, b_ = BQ[i]+_n3[i]*.8*_sg, BQ[j]+_n3[j]*.8*_sg; L_ = np.hypot(*(b_-a_)); prop("bfence", (a_+b_)/2, (BQZ[i]+BQZ[j])/2, along(b_-a_), round(float(np.arctan2(BQZ[j]-BQZ[i], L_)), 3), round(float(np.hypot(L_, BQZ[j]-BQZ[i])/2), 3)); coll(a_, b_, BQZ[i], BQZ[j], 1)
+for i_ in range(0, len(BW)-2, 2):      # 天端: 上流側は白いパイプ柵、下流側は茶色の格子
+    if _bi-3 <= i_ < _bi: continue
+    a_, b_ = BW[i_]-BN[i_]*.2, BW[i_+2]-BN[i_+2]*.2; L_ = np.hypot(*(b_-a_)); prop("wrail" if BW[i_][0] < 74 else "bfence", (a_+b_)/2, (BZT[i_]+BZT[i_+2])/2+.16, along(b_-a_), round(float(np.arctan2(BZT[i_+2]-BZT[i_], L_)), 3), round(float(L_/2), 3)); coll(a_, b_, BZT[i_], BZT[i_+2])
+for i_ in range(0, len(BW)-3, 3):
+    if not _bi-3 <= i_ <= _bi+_bn: coll(BW[i_]+BN[i_]*(hB[i_]*.13), BW[i_+3]+BN[i_+3]*(hB[i_+3]*.13), BZB[i_], BZB[i_+3], 1.6)
+for i_ in (6, 13, 20, 47, 55, 70): i_ < len(BW)-2 and prop("drain", BW[i_]+BN[i_]*(.14+hB[i_]*.02), BZB[i_], along(BN[i_]))
+stairs(DQ, DZ, 1.8)
+_u1 = DQ[0]-DQ[2] if DZ[0] > DZ[-1] else DQ[-1]-DQ[-3]; _u1 = _u1/np.hypot(*_u1); _n1 = np.array([-_u1[1], _u1[0]]); _e1, _z1 = (DQ[0], DZ[0]) if DZ[0] > DZ[-1] else (DQ[-1], DZ[-1])      # 石段の上がり口: コンクリートの踊り場と縁石
+_g1 = [np.linspace(-.05, .8, 3), np.linspace(-1.5, 1.5, 4)]; quads([[np.r_[_e1+_u1*a+_n1*b, max(_z1+.03, float(surface(*(_e1+_u1*a+_n1*b)[:, None])[0])+.035)] for b in _g1[1]] for a in _g1[0]], _g1[0], _g1[1]+1.5, 3, 3)
+# ホテル側の道の川沿いの縁: 縁石と茶色の柵(推定)
+_hr = _lp(1415134305); _hq = []
+for v in np.arange(0, _hr.length, 1.):
+    p = np.array(_hr.interpolate(v).coords[0]); t = np.array(_hr.interpolate(min(v+.5, _hr.length)).coords[0])-np.array(_hr.interpolate(max(v-.5, 0)).coords[0]); t /= np.hypot(*t)+1e-9; n = np.array([-t[1], t[0]]); n = n if n[1] > 0 else -n; r = [g_ for g_ in shapely.get_parts(LineString([p, p+n*7]).intersection(ROAD)) if g_.distance(Point(p)) < .3]
+    if r and 86 < p[0] < 175 and r[0].length < 6.5: _hq.append(p+n*(r[0].length+.05))
+_hq = np.array(sorted(_hq, key=lambda p: p[0])); _hq = np.column_stack([_hq[:, 0], gaussian_filter1d(_hq[:, 1], 1.5, mode="nearest")]); _hz = gaussian_filter1d(np.ravel(surface(*_hq.T)), 1.5, mode="nearest"); _ho = shapely.distance(shapely.points(_hq), LineString([_e1-_u1, _e1+_u1*3])) < 1.15; log("hotel road edge", len(_hq), _ho.sum())
+for i in range(len(_hq)-1):
+    a_, b_ = _hq[i], _hq[i+1]; d_ = b_-a_; L_ = np.hypot(*d_)
+    if L_ > 2.5 or L_ < .2: continue
+    n = np.array([-d_[1], d_[0]])/L_; h = .02 if _ho[i] or _ho[i+1] else .16; quads([[np.r_[p+n*o, z+k] for o, k in ((-.1, -.1), (-.1, h), (.1, h), (.16, -1.3))] for p, z in ((a_, _hz[i]), (b_, _hz[i+1]))], [i, i+1.], [0, .2, .4, 1.8], 3, .4, True)
+    if h > .1: prop("bfence", (a_+b_)/2, (_hz[i]+_hz[i+1])/2+.14, along(d_), round(float(np.arctan2(_hz[i+1]-_hz[i], L_)), 3), round(float(L_/2), 3)); coll(a_, b_, _hz[i], _hz[i+1])
+stairs(TQ, TZ, 2.0); stairs(GQ, GZ, 1.5)
 # 石垣: 上は布積みの切石、下は玉石積み
 _s = np.r_[0, np.cumsum(np.hypot(*np.diff(WTOP, axis=0).T))]; hU = np.maximum(WZT-WZB-1.7, .8); zM = WZT-hU
 P_ = [np.column_stack([WTOP+WN*o, z]) for o, z in ((-.42, WZT+.22), (.0, WZT+.22), (.0, WZT))]; quads(np.stack(P_, 1), _s, [0, .42, .64], 3, .64, True)
@@ -100,10 +167,6 @@ _gs = -.8 if nrm(GQ)[1][0]@WN[_i0] < 0 else .8; handrail(GQ, GZ, _gs); handrail(
 # 三枚橋: 歩道橋の床は乱張りの石畳
 for l, pg, ze, L, kind in [DECKS[bridge_ids()["brp"]]]: q = _samp(l); way(q, np.linspace(*ze, len(q))+.07, 1.0, -1.0, 1.25, .03, False); t, n = nrm(q); [coll(q[i]+n[i]*o, q[i+1]+n[i+1]*o, *(ze[0]+(ze[1]-ze[0])*np.array([i, i+1])/len(q))) for o in (1.12, -1.12) for i in range(3, len(q)-4)]
 for l, pg, ze, L, kind in [DECKS[bridge_ids()["bro"]]]: q = _samp(l); t, n = nrm(q); [coll(q[i]+n[i]*o, q[i+1]+n[i+1]*o, *(ze[0]+(ze[1]-ze[0])*np.array([i, i+1])/len(q))) for o in (3.85, -3.85) for i in range(3, len(q)-4)]
-# 山側: 縁石と丸い植え込み
-HEDGE = []
-for i_ in range(18, len(WC)-22):
-    if i_ % 2 == 0: q = WC[i_]-WN[i_]*5.6; HEDGE.append([q[0]*10, float(ground(*q)[0])*10-6, -q[1]*10, rs_.uniform(13, 21), rs_.uniform(30, 90), int(rs_.integers(48, 70)), int(rs_.integers(78, 96)), 38])
 def zeb(p, d_, w, L_=3.):
     """横断歩道: p=中心 d_=歩く向き w=歩く距離"""
     d_ = np.array(d_, float)/np.hypot(*d_); n_ = np.array([-d_[1], d_[0]])
@@ -132,4 +195,6 @@ for x0, y0, x1, y1, n_c in LOTROW:      # 枠線と車
     for k in range(nb_):
         q = a_+u_*k*pt_+m_*rs_.normal(0, .12)
         if rs_.random() < .84 and FOOT.distance(Point(q)) > 2.2: prop("car", q, sz_(q)+.045, along(m_)+(np.pi if rs_.random() < .5 else 0)+rs_.normal(0, .015), int(rs_.choice([4, 1, 2, 2, 6, 4, 1])), int(rs_.choice([0, 0, 0, 1, 1, 2, 3, 4, 5, 6])))
+exec(_HS['MESH']); exec(_TS['MESH'])
+_ns = dict(globals()); exec(_RS['MESH'], _ns); HEDGE = _ns['HEDGE']; exec(_FS['MESH']); FH_ = HEDGE[:]      # 変数名がぶつからないよう別の名前空間で実行
 _f = lambda a: np.asarray(a, np.float32); put("lane", _f(LA), _f(LU), _f(LK)); put("mason", _f(MA), _f(MU), _f(MK)); put("collider", _f(CO_))

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+import { makeFalls } from './falls.js';
 import { BASE, U, makeNoise } from './shared.js';
 import { buildMaterials } from './materials.js';
 import { Atmosphere } from './sky.js';
@@ -26,17 +27,18 @@ async function start() {
   { const t = await new THREE.TextureLoader().loadAsync(BASE + 'ways.png'); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; U.uWays.value = t; }
   const src = {}, mesh = {}; gltf.scene.traverse(o => { if (o.isMesh) { src[o.material.name] = o.material; mesh[o.material.name] = o; } }); const M = buildMaterials(src);
   for (const [n, o] of Object.entries(mesh)) { if (!M[n]) throw new Error('材質がありません: ' + n); o.material = M[n]; o.receiveShadow = true; o.castShadow = !['road_asphalt', 'water', 'rail_steel', 'rail_ballast', 'bridge_deck', 'glass_rail', 'road_paint', 'sidewalk', 'lane'].includes(n); }
-  scene.add(gltf.scene); gltf.scene.updateMatrixWorld(true); mesh.collider.visible = false; const wall = [mesh.wall_window_emissive, mesh.collider], ground = ['terrain_core', 'terrain_outer', 'road_asphalt', 'bridge_deck', 'sidewalk', 'lane'].map(n => mesh[n]); [...ground, ...wall].forEach(m => m.geometry.computeBoundsTree());
+  scene.add(gltf.scene); gltf.scene.updateMatrixWorld(true); mesh.collider.visible = mesh.hall_floor.visible = false; const wall = [mesh.wall_window_emissive, mesh.collider], ground = ['terrain_core', 'terrain_outer', 'road_asphalt', 'bridge_deck', 'sidewalk', 'lane', 'rail_ballast', 'hall_floor'].map(n => mesh[n]); [...ground, ...wall].forEach(m => m.geometry.computeBoundsTree());
   $('#bar').value = .92;
   const atm = new Atmosphere(renderer, scene), trees = new Trees(scene, tb), lamps = new Lamps(scene, (sc.twins = [...pd.twin, ...(pd.lamp3 || []).map(l => Object.assign([...l], { river: 1 }))], sc.lamps = sc.lamps.filter(l => !sc.twins.some(t => Math.hypot(t[0] - l[0], t[2] - l[2]) < 14)), sc), loc.goal.building), props = makeProps(scene, pd, parts), wins = await makeWindows(scene), goal = (makeSigns(scene, sg), makeGoal(scene, loc)), ctl = new Controls(cam, canvas, ground, wall, loc.route);
 
+  const falls = await makeFalls(scene, BASE);
   const label = t => t < 4.5 ? '深夜' : t < 6 ? '夜明け' : t < 10.5 ? '朝' : t < 14 ? '昼' : t < 16 ? '午後' : t < 18.25 ? '夕方' : t < 23.5 ? '夜' : '深夜';
   const slider = $('#time'), pres = [...document.querySelectorAll('#presets button')]; let tNow = 15.5, tTo = null;
   const show = t => { const m = Math.round(t * 60), h = Math.floor(m / 60); $('#clock').value = `${h}:${String(m % 60).padStart(2, '0')} ${label(t)}`; pres.forEach(b => b.classList.toggle('on', Math.abs(b.dataset.t - t) < .02)); };
   const setTime = t => { tNow = t; atm.set(t); show(t); }; slider.addEventListener('input', () => { tTo = null; setTime(+slider.value); }); pres.forEach(b => b.addEventListener('click', () => tTo = +b.dataset.t));
   const mode = $('#mode'), setMode = m => { ctl.setMode(m); mode.textContent = m === 'fly' ? '飛行モード' : '散歩モード'; $('#lift').hidden = m !== 'fly'; }; mode.addEventListener('click', () => setMode(ctl.mode === 'fly' ? 'walk' : 'fly'));
   const goStart = () => ctl.place(loc.start.position, loc.start.heading, .02), goGoal = () => { const b = loc.goal.face || loc.goal.building, p = loc.goal.view || loc.goal.position; ctl.place(p, Math.atan2(p[0] - b[0], p[2] - b[2]), .2); };
-  const warp = f => { $('#fade').style.opacity = 1; setTimeout(() => { setMode('walk'); f(); $('#fade').style.opacity = 0; }, 300); }; $('#toStart').addEventListener('click', () => warp(goStart)); $('#toGoal').addEventListener('click', () => warp(goGoal)); $('#toRiver').addEventListener('click', () => warp(() => ctl.place([120, -6, .5], -1.25, .02))); $('#toSounji').addEventListener('click', () => warp(() => ctl.place([15.6, 26.5, 366.2], .2, .06)));
+  const warp = f => { $('#fade').style.opacity = 1; setTimeout(() => { setMode('walk'); f(); $('#fade').style.opacity = 0; }, 300); }; $('#toStart').addEventListener('click', () => warp(goStart)); $('#toGoal').addEventListener('click', () => warp(goGoal)); $('#toRiver').addEventListener('click', () => warp(() => ctl.place([120, -6, .5], -1.25, .02))); $('#toHall').addEventListener('click', () => warp(() => ctl.place([-10, 5.9, -11.5], -.866, .02))); $('#toTakumi').addEventListener('click', () => warp(() => ctl.place([-284.6, 8.5, 163.6], .1, .12))); $('#toFalls').addEventListener('click', () => warp(() => ctl.place([-818.8, 32.2, 434.4], 1.35, .16))); $('#toSounji').addEventListener('click', () => warp(() => ctl.place([15.6, 26.5, 366.2], .2, .06)));
   { const b = $('#quality'); b.innerHTML = `画質: ${HQ ? '高画質' : '軽量'}<small id="stat"></small>`; b.title = '押すと切り替えて読み込み直します'; b.addEventListener('click', switchQuality); } if (HQ) { const { Post } = await import('./post.js'); post = new Post(renderer, scene, cam, U.uNight); extra = (await import('./extra.js')).makeExtra(scene, ctl, mesh, [...loc.route, ...loc.loop]); }
   goStart(); const t0 = Q.has('t') ? +Q.get('t') : 15.5; slider.value = t0; setTime(t0);
   const resize = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 72 : 60; cam.updateProjectionMatrix(); const b = renderer.getDrawingBufferSize(new THREE.Vector2()); lamps.gm.uniforms.h.value = b.y / (2 * Math.tan(cam.fov * Math.PI / 360)); atm.starMat.uniforms.px.value = pr; post?.setSize(b.x, b.y); }; addEventListener('resize', resize); resize();
@@ -45,7 +47,7 @@ async function start() {
   const frame = now => {
     const raw = (now - last) / 1000, dt = Math.min(raw, .05); last = now; U.uTime.value += dt; if (tTo !== null) { const d = tTo - tNow, s = Math.sign(d) * Math.min(Math.abs(d), Math.max(.4, Math.abs(d) * 2.2) * dt); const t = Math.abs(d) < .01 ? tTo : tNow + s; if (t === tTo) tTo = null; slider.value = t; setTime(t); }
     ctl.update(dt); const p = cam.position, alt = Math.max(0, p.y - ctl.groundY); cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); const half = Math.min(650, 95 + alt * 2.4); foc.copy(p).addScaledVector(fwd, half * .62); foc.y = ctl.groundY;
-    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); props.update(p); wins.update(p); extra?.update(p); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
+    if (trees.update(p, alt)) atm.light.shadow.needsUpdate = true; lamps.update(p); props.update(p); wins.update(p); extra?.update(p); falls.update(cam); atm.update(now, cam, foc, half); goal.ring.rotation.y = U.uTime.value * .5; goal.ring.position.y = loc.goal.roofY + 5 + Math.sin(U.uTime.value * 1.4) * .4;
     if (now - st0 > 1500) { $('#stat').textContent = `${canvas.width}×${canvas.height}・${Math.round((frames - sf) * 1000 / (now - st0))}fps`; st0 = now; sf = frames; }
     if (now - hud > 200) { hud = now; const g = loc.goal.position, d = Math.hypot(p.x - g[0], p.z - g[2]); $('#dist').textContent = d < 12 ? '到着' : Math.round(d) + ' m'; }
     if (post) { goal.label.material.color.setScalar(1.7 / renderer.toneMappingExposure); post.render(); } else renderer.render(scene, cam); frames++;

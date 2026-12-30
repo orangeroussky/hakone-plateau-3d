@@ -106,4 +106,76 @@ def bollard(hi):
 def lamp3(hi):
     """国道・三枚橋の街灯: 焦茶の角柱と箱形の灯具(Mapillaryの写真で確認)"""
     p = Part(); C = "#3a2c28"; b = .01 if hi else 0; p.box((0, 0, .1), (.26, .26, .2), "#6b6963", 10, .02 if hi else 0); p.box((0, 0, 2.35), (.11, .11, 4.5), C, 14, b); p.box((.42, 0, 4.55), (.85, .07, .07), C, 14, b); p.box((.87, 0, 4.5), (.5, .24, .13), C, 14, .025 if hi else 0); p.box((.87, 0, 4.43), (.42, .18, .02), "#f0ecd8", 9); return p
-JOBS = dict(bfence=bfence, redrail=redrail, bollard=bollard, lamp3=lamp3, vend=vend, ac=ac, vent=vent, meter=meter, manhole=manhole, tank=tank, antenna=antenna, duct=duct, guide=guide, hydrant=hydrant, postbox=postbox, rrail=rrail, lamp2=lamp2)
+def wrail(hi):
+    """線路ぎわの白いパイプ柵(2m): Mapillaryの写真で確認"""
+    p = Part(); C = "#d9d9d3"; n = 9 if hi else 5
+    for h, r in ((1.02, .03), (.68, .024), (.34, .024)): p.cyl((0, 0, h), (2.01, 0, h), r, C, 14, n)
+    p.cyl((.05, 0, -.1), (.05, 0, 1.04), .034, C, 14, n)
+    if hi: p.cyl((.05, 0, 0), (.05, 0, .03), .075, "#a9a8a2", 10, 10); [p.cyl((.05, -.02, h), (.05, .045, h), .012, "#8f8f8a", 4, 6) for h in (.34, .68)]
+    return p
+def slp(hi):
+    """枕木1本。+x=線路の方向"""
+    p = Part(); p.box((0, 0, .085), (.23, 2.25, .15), "#75706a", 10, .018 if hi else 0)
+    if hi:
+        for y in (-.7175, -.53, .53, .7175): p.box((0, y, .165), (.2, .26, .012), "#4a3a30", 3); [p.box((sx, y+sy, .18), (.05, .05, .035), "#3a2e28", 3, .006) for sx, sy in ((-.05, .09), (.05, -.09))]
+    return p
+def rpole(hi):
+    """架線柱: +x が線路側。コンクリート柱と可動ブラケット"""
+    p = Part(); C, D = "#a7a49b", "#62615c"; n = 14 if hi else 6; p.cyl((0, 0, -.4), (0, 0, 8.0), .15, C, 10, n, .105); p.cyl((0, 0, 0), (0, 0, .12), .3, "#8c897f", 10, n)
+    for a, b, r in (((.1, 0, 6.3), (2.75, 0, 6.05), .028), ((.1, 0, 5.45), (2.55, 0, 6.05), .024), ((.6, 0, 5.72), (2.95, 0, 5.62), .018), ((2.95, 0, 5.62), (2.55, 0, 5.38), .014)): p.cyl(a, b, r, D, 4, 7 if hi else 4)
+    p.box((-.05, 0, 7.3), (1.0, .08, .08), D, 3); p.box((0, 0, 6.55), (.5, .07, .07), D, 3)
+    for x, z in ((.25, 7.42), (-.35, 7.42), (-.05, 6.66)): p.cyl((x, 0, z-.08), (x, 0, z+.06), .05, "#e4e0d5", 14, 8 if hi else 5)
+    if hi:
+        for z in (6.3, 5.45): [p.lathe([(.03, 0), (.055, .02), (.03, .04)], "#e4e0d5", 14, 8, Matrix.Translation((.24+.05*k, 0, z-.012*k)) @ Matrix.Rotation(math.pi/2, 4, "Y")) for k in range(5)]
+        p.box((0, 0, 2.2), (.33, .33, .3), "#c9a52c", 3); [p.box((0, 0, 2.1+.1*k), (.335, .335, .045), "#1b1b1b", 3) for k in range(3)]; p.box((.17, 0, 1.7), (.01, .16, .22), "#e8e6df", 3)
+    return p
+def fumi(hi):
+    """踏切警報機と遮断機(さおは上がった状態)。+x が線路の外から見た正面の逆(線路側)"""
+    p = Part(); Y, K = "#e2b11c", "#17171a"; n = 12 if hi else 6
+    for k in range(14): p.cyl((0, 0, k*.22), (0, 0, k*.22+.22), .05, Y if k % 2 else K, 3, n)
+    p.box((0, 0, .05), (.4, .4, .14), "#8d8a82", 10, .02 if hi else 0)
+    for s in (1, -1): R = Matrix.Rotation(s*math.pi/4, 4, "X"); p.box((-.07, 0, 2.85), (.025, 1.15, .13), Y, 3, 0, 1, R); [p.box((-.085, 0, 2.85), (.006, .13, .132), K, 3, 0, 1, R @ Matrix.Translation((0, y, 0))) if False else p.box(Vector((-.085, 0, 2.85))+R @ Vector((0, y, 0)), (.006, .13, .132), K, 3, 0, 1, R) for y in (-.42, -.14, .14, .42)]
+    p.box((-.05, 0, 2.2), (.05, .95, .1), K, 3)
+    for y in (-.3, .3): p.cyl((-.05, y, 2.2), (-.1, y, 2.2), .19, K, 3, 20 if hi else 8); p.cyl((-.1, y, 2.2), (-.17, y, 2.2), .1, "#7a1210", 5, 16 if hi else 8); hi and p.cyl((-.1, y, 2.26), (-.27, y, 2.28), .125, K, 3, 14)
+    p.lathe([(.0, 0), (.13, 0), (.15, .05), (.13, .16), (.05, .2), (0, .2)], "#3a3b3d", 4, n, Matrix.Translation((0, 0, 3.1)))
+    p.box((.02, .42, .5), (.32, .3, .9), "#d8b02a", 3, .02 if hi else 0); p.box((.02, .42, .02), (.4, .4, .1), "#8d8a82", 10)
+    for k in range(9): a, b = Vector((-.02, .42+.012*k, .85+.3*k)), Vector((-.02, .42+.012*(k+1), .85+.3*(k+1))); p.cyl(a, b, .022, Y if k % 2 else K, 3, 7 if hi else 4)
+    p.box((.02, .42, .8), (.12, .5, .12), "#55565a", 3); return p
+def relay(hi):
+    """線路わきの灰色の制御箱(脚つき)"""
+    p = Part(); b = .015 if hi else 0; C = "#b9bab4"
+    for x, w, h in ((0, .95, 1.15), (1.05, .7, .85)): p.box((.0, x, .32+h/2), (.45, w, h), C, 14, b); p.box((.0, x, .34+h), (.55, w+.1, .05), "#9a9b96", 14, b); [p.box((sx, x+sy*w*.42, .16), (.05, .05, .34), "#6d6e6b", 3) for sx in (-.18, .18) for sy in (-1, 1)]; hi and p.box((-.232, x, .32+h/2), (.006, .012, h*.92), "#77786f", 3); hi and p.box((-.24, x+.07, .32+h/2), (.03, .03, .14), "#55565a", 4)
+    return p
+def signal(hi):
+    """色灯信号機"""
+    p = Part(); K = "#141416"; n = 14 if hi else 6; p.cyl((0, 0, 0), (0, 0, 4.1), .06, "#8d8e8a", 3, n); p.box((-.1, 0, 3.6), (.1, .42, 1.15), K, 3, .1 if hi else 0, 3)
+    for z, c in ((3.95, "#1f7a4c"), (3.6, "#8a6a12"), (3.25, "#c02018")): p.cyl((-.15, 0, z), (-.17, 0, z), .085, c, 5 if c == "#c02018" else 4, n); hi and p.lathe([(.11, 0), (.11, .2)], K, 3, n, Matrix.Translation((-.15, 0, z)) @ Matrix.Rotation(-math.pi/2, 4, "Y"))
+    [p.box((.09, 0, .5+.33*k), (.1, .3, .025), "#8d8e8a", 3) for k in range(8 if hi else 0)]; return p
+def hedge(hi):
+    """国道の山側の低い刈り込み(2m)"""
+    from mathutils import noise
+    p = Part(); f = p.box((0, 0, .24), (2.06, .72, .56), "#33451f", 20)
+    if hi:
+        bmesh.ops.subdivide_edges(p.bm, edges=list(p.bm.edges), cuts=7, use_grid_fill=True)
+        for v in p.bm.verts:
+            q = v.co; d = noise.noise(Vector((q.x*3.1, q.y*4, q.z*4)))*.07+noise.noise(q*11)*.045; r = Vector((0, q.y/.36, max(0, (q.z-.24)/.28))); k = 1 if abs(q.x) < 1 else .2
+            if q.z > .4 and abs(q.y) > .28: q.z -= .06
+            v.co = q+r*d*k
+        import random; rnd = random.Random(5)      # 葉先
+        for _ in range(520):
+            s = rnd.choice((0, 0, 1, -1)); x = rnd.uniform(-1, 1); c = Vector((x, rnd.uniform(-.36, .36), .53)) if s == 0 else Vector((x, s*.37, rnd.uniform(.04, .52))); n = Vector((rnd.gauss(0, .6), s+rnd.gauss(0, .5), (1 if s == 0 else .5)+rnd.gauss(0, .4))).normalized(); a = n.cross(Vector((rnd.random()-.5, rnd.random()-.5, rnd.random()-.5))).normalized()*rnd.uniform(.02, .035); b = n*rnd.uniform(.035, .075); p.quad([c-a*.4, c+b*.5-a, c+b, c+b*.5+a], rnd.choice(("#4d6a2a", "#5f7d35", "#3f5a24", "#6d8a3e")), 0)
+    return p
+def reed(hi):
+    """河原の枯れた葦の株"""
+    import random; rnd = random.Random(8); p = Part()
+    for i in range(70 if hi else 22):
+        a, r = rnd.uniform(0, 6.28), rnd.uniform(0, .32); h = rnd.uniform(.9, 1.75); l = rnd.uniform(.05, .5); d = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-d.y, d.x, 0))*(.007 if hi else .016); b = d*r; c = rnd.choice(("#b59d68", "#a58c58", "#c4b07c", "#8d8450", "#7d8246")); pt = lambda t: b+d*(l*t*t)+Vector((0, 0, h*t*(1-.12*t)))
+        for t0, t1 in ((0, .5), (.5, 1)): p.quad([pt(t0)-s, pt(t0)+s, pt(t1)+s*(1-t1*.6), pt(t1)-s*(1-t1*.6)], c, 0)
+        if hi and i % 3 == 0: q = pt(.97); [p.quad([q+Vector((0, 0, k*.05)), q+Vector((0, 0, k*.05+.02))+s*4+d*.03, q+Vector((0, 0, k*.05+.14))+s*2+d*.05, q+Vector((0, 0, k*.05+.1))], "#cdbd94", 0) for k in range(4)]
+    return p
+def drain(hi):
+    """石垣を下る灰色の排水管"""
+    p = Part(); n = 14 if hi else 6; C = "#b7b8b4"; p.cyl((0, 0, -.2), (-.55, 0, 4.7), .11, C, 14, n)
+    for z in (.6, 2.2, 3.8): t = (z+.2)/4.9; p.cyl((-.55*t+.005, 0, z), (-.55*t-.005, 0, z+.07), .13, "#83857f", 4, n)
+    return p
+JOBS = dict(reed=reed, drain=drain, wrail=wrail, slp=slp, rpole=rpole, fumi=fumi, relay=relay, signal=signal, hedge=hedge, bfence=bfence, redrail=redrail, bollard=bollard, lamp3=lamp3, vend=vend, ac=ac, vent=vent, meter=meter, manhole=manhole, tank=tank, antenna=antenna, duct=duct, guide=guide, hydrant=hydrant, postbox=postbox, rrail=rrail, lamp2=lamp2)
