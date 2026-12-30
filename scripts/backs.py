@@ -39,7 +39,7 @@ for i in np.flatnonzero(shop):
     f = list(_fj[i]); f[7] = 0; _fj.append(f); _wx[k[~sh_w], :, 0] = (len(_fj)-.5)/2048; _cnt_b += int((~sh_w).sum())
 OUT["wall_uv3"] = _wx.reshape(-1, 3, 2); assert len(_fj) < 2048; json.dump(_fj, open(ROOT/"public/facades.json", "w")); log("shop backs", len(_fj)-_nf, "tris", _cnt_b)
 # 脇道の道端: コンクリートぶたの側溝(所々グレーチング)と電柱・電線。位置は推定
-_al = OFFT.difference(RX.buffer(7)).difference(TR.buffer(9)).difference(_KEEP).intersection(unary_union([RX, LOOPL]).buffer(80)); _no = unary_union([FOOT, RX.buffer(1.5), WATER.buffer(.5), _bz, LOOPL.buffer(1.5)]); shapely.prepare(_no); ng_ = 0; GUT = []; _GP = []
+_al = OFFT.difference(RX.buffer(7)).difference(TR.buffer(9)).difference(_KEEP).intersection(unary_union([RX, LOOPL]).buffer(80)); _no = unary_union([FOOT, RX.buffer(1.5), WATER.buffer(.5), _bz, LOOPL.buffer(1.5)]); shapely.prepare(_no); _wb = unary_union([WATER.buffer(9), dk.buffer(2.5)]); shapely.prepare(_wb); ng_ = 0; GUT = []; _GP = []
 _ed = ROAD.boundary.intersection(_al.buffer(4.6)).difference(unary_union([RX.buffer(6), TR.buffer(8), TKS.buffer(3)]))
 for ln in shapely.get_parts(shapely.line_merge(_ed) if _ed.geom_type == "MultiLineString" else _ed):
     if ln.geom_type != "LineString" or ln.length < 5: continue
@@ -47,7 +47,7 @@ for ln in shapely.get_parts(shapely.line_merge(_ed) if _ed.geom_type == "MultiLi
     if len(P_) < 6: continue
     d_ = np.gradient(P_, axis=0); d_ /= np.maximum(np.hypot(*d_.T), 1e-6)[:, None]; N_ = np.column_stack([-d_[:, 1], d_[:, 0]]); out = ~shapely.contains_xy(ROAD, *(P_+N_*.12).T); N_[~out] *= -1
     if np.median((N_[1:]*N_[:-1]).sum(1)) < .5: continue
-    A_, B_ = P_-N_*.03, P_+N_*.36; za = np.asarray(surface(*(P_-N_*.1).T), float)+.022; zb = np.maximum(np.asarray(ground(*B_.T), float)+.02, za-.04); bad = shapely.contains_xy(_no, *B_.T) | shapely.contains_xy(ROAD, *B_.T) | (np.abs(zb-za) > .22)
+    A_, B_ = P_-N_*.03, P_+N_*.36; za = np.asarray(surface(*(P_-N_*.1).T), float)+.022; zb = np.maximum(np.asarray(ground(*B_.T), float)+.02, za-.04); bad = shapely.contains_xy(_no, *B_.T) | shapely.contains_xy(_wb, *B_.T) | shapely.contains_xy(ROAD, *B_.T) | (np.abs(zb-za) > .22)
     for k in range(len(P_)-1):
         if bad[k] or bad[k+1] or N_[k]@N_[k+1] < .8 or abs(za[k+1]-za[k]) > .25: continue
         g_ = (k+ng_) % 17 == 0; f = .97; Z = [np.r_[A_[k], za[k]], np.r_[A_[k]*(1-f)+A_[k+1]*f, za[k]*(1-f)+za[k+1]*f], np.r_[B_[k]*(1-f)+B_[k+1]*f, zb[k]*(1-f)+zb[k+1]*f], np.r_[B_[k], zb[k]]]
@@ -65,7 +65,7 @@ for ln in sorted(shapely.get_parts(shapely.line_merge(_al) if _al.geom_type == "
             o = next((o for o in np.arange(1., 5.5, .15) if not ROAD.contains(Point(p+m*o))), None)
             if o is None: continue
             q = p+m*(o+.62)
-            if ROAD.distance(Point(q)) < .42 or _no.contains(Point(q).buffer(.3)) or not Point(q).buffer(.3).disjoint(FOOT) or np.hypot(*(_pp-q).T).min() < 17: continue
+            if ROAD.distance(Point(q)) < .42 or WATER.distance(Point(q)) < 9 or _no.contains(Point(q).buffer(.3)) or not Point(q).buffer(.3).disjoint(FOOT) or np.hypot(*(_pp-q).T).min() < 17: continue
             got.append((s, q, float(ground(*q)[0]), t))
         if best is None or len(got) > len(best): best = got
     for s, q, z, t in best or []:

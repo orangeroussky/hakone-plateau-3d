@@ -97,7 +97,9 @@ def bank(q, z, skip=lambda p: False):
     for a, b in zip(*[np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0]) == v) for v in (1, -1)]):
         if b-a < 4: continue
         sl = slice(a, b); P = np.stack([np.column_stack([q+n*(.80+0*d)[:, None], zl]), np.column_stack([q+n*(.80+0*d)[:, None], zl+.075]), np.column_stack([q+n*(.96+0*d)[:, None], zl+.075]), np.column_stack([q+n*(.98+0*d)[:, None], zl-.2])], 1)[sl]; quads(P, s[sl], [0, .08, .24, .5], 3, .24, True)
-        f = np.linspace(0, 1, 5); P = np.stack([np.column_stack([q+n*(top+(bot-top)*k)[:, None], np.maximum(zg+(zb-zg)*(k**1.15), _at(CZ, q+n*(top+(bot-top)*k)[:, None])+.05*(1-k))]) for k in f], 1)[sl]; quads(P, s[sl], np.stack([L*k for k in f], 1)[sl], 5, 5, True)
+        # 石張りの面: 上のふちは土へ差し込み、下の地面は面のすぐ下にそろえる(重なってちらついたり浮いたりしないように)
+        f = np.linspace(0, 1, 9); g_ = [_at(CZ, q+n*(top+(bot-top)*k)[:, None]) for k in f]; hs_ = [gaussian_filter1d(np.maximum(zg+(zb-zg)*(k**1.15), np.minimum(g, zg+.1)), 1.5, mode="nearest") for k, g in zip(f, g_)]; hs_[0] = g_[0]+.02
+        P = np.stack([np.column_stack([q+n*(top-.45)[:, None], _at(CZ, q+n*(top-.45)[:, None])-.22])]+[np.column_stack([q+n*(top+(bot-top)*k)[:, None], h]) for k, h in zip(f, hs_)], 1)[sl]; quads(P, s[sl], np.stack([L*0-.45]+[L*k for k in f], 1)[sl], 5, 5, True); BSURF.append(P[:, 1:])
         for i in range(a, b):
             for k in np.arange(.06, 1.0, .19):
                 if rs_.random() < .62: p = q[i]+n[i]*(top[i]+(bot[i]-top[i])*(k+rs_.uniform(-.07, .07)))+t[i]*rs_.uniform(-.5, .5); BROCK.append([*v3(p[0], p[1], zg[i]+(zb[i]-zg[i])*k**1.15+rs_.uniform(-.06, .08)), round(float(rs_.uniform(.34, .78)), 2)])
@@ -106,9 +108,14 @@ def bank(q, z, skip=lambda p: False):
             if rs_.random() < .12: p = q[i]+n[i]*(top[i]+rs_.uniform(0, 1.8)); REED.append([*v3(*p, float(ground(*p)[0])-.05), round(float(rs_.uniform(0, 6.2)), 2)])
         for i in range(a, b):
             if rs_.random() < .5: o = -rs_.uniform(1.0, 2.6); p = q[i]+n[i]*o; BGRASS.append([*v3(*p, float(ground(*p)[0])), round(float(rs_.uniform(.35, .8)), 2)])
-BROCK, BGRASS, REED = [], [], []
+BROCK, BGRASS, REED, BSURF = [], [], [], []
 _br = unary_union([d_[1] for d_ in DECKS]).buffer(1.0); bank(NQ, NZ, lambda p: _br.distance(Point(p)) < .1); bank(SQ, SZ_, lambda p: _br.distance(Point(p)) < .1 or SDOWN.distance(Point(p)) < 1.2)
 PR["reed"] = REED
+def under_bank():      # 石張りの下にある地面の頂点を、面の12cm下へそろえる
+    G = np.concatenate([np.stack([P[:-1, :-1], P[1:, :-1], P[1:, 1:], P[:-1, 1:]], 2).reshape(-1, 4, 3) for P in BSURF]); T_ = np.concatenate([G[:, [0, 1, 2]], G[:, [0, 2, 3]]]); tr = shapely.STRtree(shapely.polygons(T_[:, :, :2])); V = OUT["terrain_core_p"].reshape(-1, 3).astype(float); pi, ti = tr.query(shapely.points(V[:, :2]), predicate="intersects")
+    a, b, c = T_[ti, 0], T_[ti, 1], T_[ti, 2]; p = V[pi]; d = (b[:, 1]-c[:, 1])*(a[:, 0]-c[:, 0])+(c[:, 0]-b[:, 0])*(a[:, 1]-c[:, 1]); o = np.abs(d) > 1e-6; pi, a, b, c, p, d = (v[o] for v in (pi, a, b, c, p, d)); l = ((b[:, 1]-c[:, 1])*(p[:, 0]-c[:, 0])+(c[:, 0]-b[:, 0])*(p[:, 1]-c[:, 1]))/d; m = ((c[:, 1]-a[:, 1])*(p[:, 0]-c[:, 0])+(a[:, 0]-c[:, 0])*(p[:, 1]-c[:, 1]))/d
+    z = np.full(len(V), np.inf); np.minimum.at(z, pi, l*a[:, 2]+m*b[:, 2]+(1-l-m)*c[:, 2]); k = np.isfinite(z); V[k, 2] = z[k]-.12; OUT["terrain_core_p"] = V.reshape(-1, 3, 3).astype(np.float32); log("ground under bank", int(k.sum()))
+under_bank()
 # 駅側の岸の石垣・天端の柵・石段
 _s = np.r_[0, np.cumsum(np.hypot(*np.diff(BW, axis=0).T))]; hB = BZT-BZB; P_ = [np.column_stack([BW+BN*o, z]) for o, z in ((-.40, BZT+.18), (.0, BZT+.18), (.0, BZT))]; quads(np.stack(P_, 1), _s, [0, .4, .58], 3, .58, True)
 f_ = np.linspace(0, 1, 4); P_ = np.stack([np.column_stack([BW+BN*(hB*.13*k)[:, None], BZT-(hB+.5)*k]) for k in f_], 1); quads(P_, _s, np.stack([(hB+.5)*k for k in f_], 1), 5, 5, True)

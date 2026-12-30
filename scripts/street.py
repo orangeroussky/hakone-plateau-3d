@@ -216,9 +216,20 @@ for q, z_ in RIVT:      # 川岸の木立
 for u_ in np.linspace(0, 1, 11):      # 紗らの脇の竹
     q = np.array([-482.6, -447.])*(1-u_)+np.array([-483.6, -424.])*u_+rs_.uniform(-.5, .5, 2)
     if FOOT.distance(Point(q)) > .4 and not RDB.contains(Point(q)): extra.append([q[0]*10, float(ground(*q)[0])*10, -q[1]*10, rs_.uniform(55, 88), 34, 84, 108, 50])
-exec(_KT['PROP']); _fz = unary_union([FCLEAR, TKC]); trees = trees[~shapely.contains_xy(_fz, trees[:, 0]/10, -trees[:, 2]/10)]; extra = [e for e in extra if not _fz.contains(Point(e[0]/10, -e[2]/10))]; extra += HEDGE+FMAPLE+TKTREE; _tr = sj_trees(np.concatenate([trees, np.array(extra).round().astype(np.int16)])); _wt = shapely.contains_xy(WATER.buffer(.3), _tr[:, 0]/10, -_tr[:, 2]/10); log("trees in river removed", int(_wt.sum())); _tr[~_wt].tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
+exec(_KT['PROP']); _fz = unary_union([FCLEAR, TKC]); trees = trees[~shapely.contains_xy(_fz, trees[:, 0]/10, -trees[:, 2]/10)]; extra = [e for e in extra if not _fz.contains(Point(e[0]/10, -e[2]/10))]
+# 川の土手と建物のすぐ横には木を置かず、背の高い草にする(境内・天成園の庭・宿の脇の竹は別に作っているので除く)
+_kp = Point(-10, -318).buffer(110); _tw = unary_union([RX, LOOPL]); _far = FOOT.buffer(70).union(_tw.buffer(70)); [shapely.prepare(v) for v in (_kp, _far, WATER, FOOT)]; TUFT = []
+def notree(T):
+    T = np.asarray(T, float); p = np.column_stack([T[:, 0], -T[:, 2]])/10; g = shapely.points(p); H = T[:, 3]/10; r = (shapely.distance(g, FOOT) < np.clip(H*.7, 5, 9))|((shapely.distance(g, WATER) < 27)|(shapely.distance(g, LOOPL) < 14))&shapely.contains(_far, g); bam = (T[:, 4] == 34)&(T[:, 5] == 84); return r&~shapely.contains(_kp, g)&~bam&(p[:, 0] > -700)
+_n0 = len(trees)+len(extra); _m = notree(trees); _me = notree(extra); _gone = np.concatenate([np.asarray(trees, float)[_m], np.asarray(extra, float)[_me]]); trees = trees[~_m]; extra = [e for e, k in zip(extra, _me) if not k]
+for x_, _y, z_, *_r in _gone:
+    if _tw.distance(Point(x_/10, -z_/10)) > 90: continue
+    for _ in range(2):
+        q = np.array([x_/10, -z_/10])+rs_.normal(0, 1.5, 2)
+        if FOOT.distance(Point(q)) > .5 and ROAD.distance(Point(q)) > .5 and _tw.distance(Point(q)) > 1.3 and WATER.distance(Point(q)) > .4: TUFT.append([*v3(*q, float(ground(*q)[0])-.02), round(float(rs_.uniform(.32, .6)), 2)])
+log("trees to grass", len(_gone), "/", _n0, "tufts", len(TUFT)); extra += HEDGE+FMAPLE+TKTREE; _tr = sj_trees(np.concatenate([trees, np.array(extra).round().astype(np.int16)])); _wt = shapely.contains_xy(WATER.buffer(.3), _tr[:, 0]/10, -_tr[:, 2]/10); log("trees in river removed", int(_wt.sum())); _tr[~_wt].tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
 surface = _surf0; put("paint", np.concatenate(paint), np.concatenate(paintc)); put("walk", np.concatenate(walk), np.concatenate(walkuv)); exec(open(ROOT/"scripts/windows.py", encoding="utf-8").read())
-exec(open(ROOT/"scripts/river.py", encoding="utf-8").read()); PR["rock"] += BROCK+FROCK; PR["grass"] += BGRASS+FGR
+exec(open(ROOT/"scripts/river.py", encoding="utf-8").read()); PR["rock"] += BROCK+FROCK; PR["grass"] += BGRASS+TUFT+FGR
 for k_ in ("stall", "flag", "ac", "plant", "pipev", "pipe", "vent", "meter", "lantern", "board", "bench", "vend"): PR[k_] = [a for a in PR.get(k_, []) if not TKS.distance(Point(a[0], -a[2])) < 1.1 or (k_ == "flag" and abs(a[3]-along(_td)-.5) < .01)]; PR[k_] = [a for a in PR[k_] if not FCLEAR.contains(Point(a[0], -a[2]))]
 PR["bridge"] = {}
 for k_, i_ in bridge_ids().items():
