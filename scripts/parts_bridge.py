@@ -24,7 +24,7 @@ def pier(p, x, y, top, bot, rx, ry, hi, rnd=True, ped=True):
     n = 28 if hi else 12; M = Matrix.Translation((x, y, 0)) @ Matrix.Diagonal((1, ry/rx, 1, 1)); k = lambda q, z: (q*rx, z)
     if ped: P = [k(1.75, bot-1.5), k(1.75, bot+.35), k(1.68, bot+.42), k(1.42, bot+.42), k(1.42, bot+.85), k(1.36, bot+.92), k(1.2, bot+.92)]
     else: P = [k(1.2, bot-1.5)]
-    p.lathe(P+[k(1.08, bot+(top-bot)*.55), k(1.0, top-.62), k(1.16, top-.56), k(1.2, top-.5), k(1.2, top-.06), k(1.14, top), (0, top)], CON, 10, n, M)
+    p.lathe(P+[k(1.08, bot+(top-bot)*.55), k(1.0, top-.62), k(1.16, top-.56), k(1.2, top-.5), k(1.2, top-.06), k(1.14, top), (0, top)], "#%02x0000" % int(np.clip(round((bot+(.92 if ped else 0)-.92+26)/.16), 0, 255)), 33, n*2 if hi else n, M)
 def stones(p, pts, r, hi, col=("#8a867c", "#79756b", "#98948a", "#6b685f")):
     rnd = random.Random(4)
     for q in pts:

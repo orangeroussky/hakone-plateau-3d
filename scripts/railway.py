@@ -26,15 +26,15 @@ _ok = ~shapely.contains_xy(ROAD.buffer(.8), *_P[_k].T); _c = CZ.ravel().copy(); 
 RCROSS = [(361.4, 113.7), (549.8, 75.6)]      # 踏切(OSM)
 log("railway", round(RML.length), "wall h", (RWT-RWB)[::40].round(1).tolist(), "off", RWO[::40].round(1).tolist())
 #==TRACK
-_all = [LineString(g) for _, t, g, _ in W if t.get("railway") == "rail" and not t.get("bridge") and not t.get("tunnel")]; rail = unary_union(_all).intersection(corebox)
+_all = [LineString(g) for i_, t, g, _ in W if t.get("railway") == "rail" and (not t.get("bridge") or i_ == 837381686) and not t.get("tunnel")]; rail = unary_union(_all).intersection(corebox)
 def _swp(l, off, w, z0, z1, st=3.):
     """線路に沿う断面(上面と側面)"""
     q = np.array([l.interpolate(v).coords[0] for v in np.linspace(0, l.length, max(2, int(l.length/st)+1))]); t = np.gradient(q, axis=0); t /= np.hypot(*t.T)[:, None]+1e-9; n = np.stack([-t[:, 1], t[:, 0]], 1); z = trk_z(q); a, b = q+n*(off-w/2), q+n*(off+w/2); A0, A1, B0, B1 = (np.column_stack([p, z+h]) for p, h in ((a, z0), (a, z1), (b, z0), (b, z1))); o = []
     for P_, Q_ in ((B1, A1), (A1, A0), (B0, B1)): o += [np.stack([P_[:-1], Q_[:-1], Q_[1:]], 1), np.stack([P_[:-1], Q_[1:], P_[1:]], 1)]
     return np.concatenate(o)
 def trk_z(q):
-    z = np.ravel(hcore(q[:, ::-1])); m = (q[:, 0] > 112)&(q[:, 0] < 586)&(shapely.distance(shapely.points(q), RML) < 7); return np.where(m, rl_z(q[:, 0]), z)
-_bed = [drape(rail.buffer(1.75).difference(WATER).difference(RML.buffer(4.4)), CZ, .10)]
+    z = np.ravel(hcore(q[:, ::-1])); m = (q[:, 0] > 112)&(q[:, 0] < 586)&(shapely.distance(shapely.points(q), RML) < 7); z = np.where(m, rl_z(q[:, 0]), z); s_ = shapely.line_locate_point(GL, shapely.points(q)); return np.where((shapely.distance(shapely.points(q), GL) < 1.2)&(s_ > GS0-3)&(s_ < 171), gz_(s_), z)
+_bed = [drape(rail.buffer(1.75).difference(WATER).difference(RML.buffer(4.4)).difference(shapely.ops.substring(GL, GS0-3, 170).buffer(2.3)), CZ, .10)]; exec(_GDS["TRACK"])
 _o = np.linspace(-3.25, 1, 6); _pp = np.stack([np.column_stack([RQ+RS*(v if v < 1 else np.minimum(RWO, 2.75))[..., None] if np.ndim(v) else RQ+RS*v, RTZ+h]) for v, h in ((-3.3, .02), (-2.0, .05), (-1.55, .125), (1.55, .125), (2.0, .05))]+[np.column_stack([RQ+RS*np.minimum(RWO+.02, 2.9)[:, None], RTZ+.0])], 1)
 _bed.append(np.concatenate([np.stack([_pp[:-1, j], _pp[1:, j], _pp[1:, j+1]], 1) for j in range(5)]+[np.stack([_pp[:-1, j], _pp[1:, j+1], _pp[:-1, j+1]], 1) for j in range(5)])); _b = np.concatenate(_bed); _nz = np.cross(_b[:, 1]-_b[:, 0], _b[:, 2]-_b[:, 0])[:, 2]; _b[_nz < 0] = _b[_nz < 0][:, ::-1]; put("rail_bed", _b)
 _rt, SLP = [], []; _dual = shapely.LineString(shapely.ops.linemerge([LineString(byid[k][2]) for k in (235606888, 235603026)]).coords); _nar = unary_union([LineString(byid[k][2]) for k in (235600773, 235600772)])

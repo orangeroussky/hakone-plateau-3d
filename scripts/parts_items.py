@@ -171,7 +171,11 @@ def reed(hi):
     for i in range(150 if hi else 36):
         a, r = rnd.uniform(0, 6.28), rnd.uniform(0, .42); h = rnd.uniform(.8, 1.7); l = rnd.uniform(.05, .5); d = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-d.y, d.x, 0))*(.007 if hi else .016); b = d*r; c = rnd.choice(("#bd8c4e", "#c89a5a", "#a87a44", "#d0ab70", "#9a8a4c")); pt = lambda t: b+d*(l*t*t)+Vector((0, 0, h*t*(1-.12*t)))
         for t0, t1 in ((0, .5), (.5, 1)): p.quad([pt(t0)-s, pt(t0)+s, pt(t1)+s*(1-t1*.6), pt(t1)-s*(1-t1*.6)], c, 0)
-        if hi and i % 3 == 0: q = pt(.97); [p.quad([q+Vector((0, 0, k*.05)), q+Vector((0, 0, k*.05+.02))+s*4+d*.03, q+Vector((0, 0, k*.05+.14))+s*2+d*.05, q+Vector((0, 0, k*.05+.1))], "#cdbd94", 0) for k in range(4)]
+        if hi and i % 3 == 0:      # 穂: 細い毛の束が片側へ垂れる
+            q = pt(.94); w = Vector((math.cos(a+.6), math.sin(a+.6), 0))
+            for k in range(11):
+                o = q+Vector((0, 0, k*.017))+d*(k*.004); L_ = .15-.006*k; e = w*(L_*(.42+.05*(k % 3)))+s*((k % 5-2)*2.0); u = Vector((0, 0, 1)); c2 = "#d8cba6" if k % 2 else "#c9b98f"; m = o+e*.55+u*(L_*.62); t_ = o+e+u*(L_*.70); x = s*.55
+                p.quad([o-x*.5, o+x*.5, m+x, m-x], c2, 0); p.quad([m-x, m+x, t_+x*.2, t_-x*.2], c2, 0)
     return p
 def drain(hi):
     """石垣を下る灰色の排水管"""

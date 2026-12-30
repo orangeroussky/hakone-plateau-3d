@@ -134,7 +134,7 @@ for w_ in WP:
     # 商店の日よけ・アーケード
     if shop[i] and face and Lw > 2.2 and s_[0] not in (3, 9, 2, 4, 5):
         zg_ = float(max(ground(mid[:1]+n[:1]*1.5, mid[1:]+n[1:]*1.5)[0], zl)); south = n[1] > -.2 and mid[1] < np.interp(mid[0], [-300, 60], [-190, 60]); 
-        if zh-zg_ < 3: continue
+        if zh-zg_ < 3 or Polygon([p0, p1, p1+n*1.7, p0+n*1.7]).intersection(YSTP).area > .02: continue      # 歩道橋の階段・踊り場へ日よけが突き出さないように
         oe_ = LineString([p0+n*(dd-3.75), p1+n*(dd-3.75)]); clr_ = OFFT.distance(oe_) > 3.4 and R.distance(oe_) > 3.6      # 脇道の車道には柱を立てない
         old_ = mid[0] > -78 and south
         if (old_ or mid[0] <= -78 and zlib.crc32(b"c%d" % i) % 5 > 0) and dd > 5 and (old_ or clr_ and TR.distance(Point(mid)) < 11):

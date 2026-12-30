@@ -85,6 +85,15 @@ def stairs(q, z, w, kind=2, rise=.165):
         for A_, n_, z1 in ((b, nb, zz(i+1) if i < N-1 else z[-1]-.3),): quads([[np.r_[A_-n_*w/2, z_], np.r_[A_+n_*w/2, z_]], [np.r_[A_-n_*w/2, z1-.05], np.r_[A_+n_*w/2, z1-.05]]], [0, .16], [0, w], kind+.5, w, True)
         for sg in (1, -1): p_, r_ = a+na*w/2*sg, b+nb*w/2*sg; quads([[np.r_[p_, z_], np.r_[p_, z_-1.4]], [np.r_[r_, z_], np.r_[r_, z_-1.4]]], [L*i/N, L*(i+1)/N], [0, 1.4], 5, 1.4, True, sg < 0)
 way(SQ, SZ_, .8, -.8, 6); way(NQ, NZ, .75, -.75, 6)
+def fill_bank(q, z, n, t, top, ed_):
+    """道と石張りのあいだのくぼみを埋める(石張りだけが道の高さに取り残されて壁のように立つのを防ぐ)"""
+    from scipy.spatial import cKDTree
+    K = cKDTree(q)
+    def f(x, y, h):
+        d, i = K.query(np.column_stack([x, y])); w = np.column_stack([x, y])-q[i]; o = (w*n[i]).sum(1); m = (d < 14)&(np.abs((w*t[i]).sum(1)) < 1.2)&(o > .7)&(o < top[i]+2.2)&(ed_[i] > 0)
+        return np.where(m, np.maximum(h, z[i]-.10-.34*np.clip((o-.9)/np.maximum(top[i]-.9, .1), 0, 1)-np.maximum(0, 5-ed_[i])*.35), h)
+    c0 = CZ.copy(); r = f(CX.ravel(), CY.ravel(), CZ.ravel()).reshape(CZ.shape); r = np.where(shapely.contains_xy(WATER.buffer(.6), CX, CY), CZ, r); CZ[:] = r; hcore.values[...] = CZ
+    V = OUT["terrain_core_p"].reshape(-1, 3).astype(float); v = f(V[:, 0], V[:, 1], V[:, 2]); k = shapely.contains_xy(WATER.buffer(.6), V[:, 0], V[:, 1]); V[:, 2] = np.where(k, V[:, 2], v); OUT["terrain_core_p"] = V.reshape(-1, 3, 3).astype(np.float32); log("bank dip filled", int((CZ-c0 > .05).sum()), "max", round(float((CZ-c0).max()), 2))
 def bank(q, z, skip=lambda p: False):
     """小道の川側: コンクリートの縁・玉石を張った護岸・石と草"""
     t, n = nrm(gaussian_filter1d(q, 3, axis=0, mode="nearest")); m = np.array([WATER.distance(Point(p+k*6))-WATER.distance(Point(p-k*6)) for p, k in zip(q, n)]); n = n*np.where(np.median(m) < 0, 1, -1); d = np.full(len(q), np.nan); wl = WATER.intersection(LineString(q).buffer(16))
@@ -92,14 +101,15 @@ def bank(q, z, skip=lambda p: False):
         r = LineString([p+k*1.1, p+k*15]).intersection(wl)
         if not r.is_empty: d[i] = r.distance(Point(p))
     ok = ~np.isnan(d)&np.array([not skip(p) for p in q]); d = np.interp(np.arange(len(d)), np.flatnonzero(~np.isnan(d)), d[~np.isnan(d)]) if ok.any() else np.full(len(q), 6.); d = gaussian_filter1d(d, 4, mode="nearest"); top = np.clip(d-5.2, 2.0, 9.0); zw = np.ravel(_at(WZ, q+n*d[:, None])); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; ok &= d > 2.6
-    zg = np.maximum(_at(CZ, q+n*top[:, None]), z-.45)+.03; bot = np.maximum(d+.5, top+1.0); zb = np.minimum(zw-.35, zg-.5); L = np.hypot(bot-top, zg-zb)
+    _kv = np.flatnonzero(ok); _endd = np.array([np.abs(np.flatnonzero(~ok)-i).min() if (~ok).any() else 99 for i in range(len(q))]); fill_bank(q, z, n, t, top, np.minimum(_endd, np.minimum(np.arange(len(q)), np.arange(len(q))[::-1])+1)*ok)
+    zg = _at(CZ, q+n*top[:, None])+.03; bot = np.maximum(d+.5, top+1.0); zb = np.minimum(zw-.35, zg-.5); L = np.hypot(bot-top, zg-zb)
     zl = z+.0
     for a, b in zip(*[np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0]) == v) for v in (1, -1)]):
         if b-a < 4: continue
         sl = slice(a, b); P = np.stack([np.column_stack([q+n*(.80+0*d)[:, None], zl]), np.column_stack([q+n*(.80+0*d)[:, None], zl+.075]), np.column_stack([q+n*(.96+0*d)[:, None], zl+.075]), np.column_stack([q+n*(.98+0*d)[:, None], zl-.2])], 1)[sl]; quads(P, s[sl], [0, .08, .24, .5], 3, .24, True)
         # 石張りの面: 上のふちは土へ差し込み、下の地面は面のすぐ下にそろえる(重なってちらついたり浮いたりしないように)
-        f = np.linspace(0, 1, 9); g_ = [_at(CZ, q+n*(top+(bot-top)*k)[:, None]) for k in f]; hs_ = [gaussian_filter1d(np.maximum(zg+(zb-zg)*(k**1.15), np.minimum(g, zg+.1)), 1.5, mode="nearest") for k, g in zip(f, g_)]; hs_[0] = g_[0]+.02
-        P = np.stack([np.column_stack([q+n*(top-.45)[:, None], _at(CZ, q+n*(top-.45)[:, None])-.22])]+[np.column_stack([q+n*(top+(bot-top)*k)[:, None], h]) for k, h in zip(f, hs_)], 1)[sl]; quads(P, s[sl], np.stack([L*0-.45]+[L*k for k in f], 1)[sl], 5, 5, True); BSURF.append(P[:, 1:])
+        f = np.linspace(0, 1, 9); g_ = [_at(CZ, q+n*(top+(bot-top)*k)[:, None]) for k in f]; hs_ = [gaussian_filter1d(np.maximum(zg+(zb-zg)*(k**1.15), np.minimum(g, zg+.1)), 1.5, mode="nearest") for k, g in zip(f, g_)]; hs_[0] = g_[0]+.02; _kd = np.clip((np.minimum(np.arange(len(q))-a, b-1-np.arange(len(q))))/3., 0, 1); hs_ = [h*_kd+(g-.3)*(1-_kd) for h, g in zip(hs_, g_)]      # 端は土の中へ沈めて切り口を見せない
+        P = np.stack([np.column_stack([q+n*(top-.45)[:, None], _at(CZ, q+n*(top-.45)[:, None])-.22])]+[np.column_stack([q+n*(top+(bot-top)*k)[:, None], h]) for k, h in zip(f, hs_)], 1)[sl]; quads(P, s[sl], np.stack([L*0-.45]+[L*k for k in f], 1)[sl], 5, 5, True); BSURF.append(P[2:-2, 1:] if b-a > 8 else P[:, 1:])
         for i in range(a, b):
             for k in np.arange(.06, 1.0, .19):
                 if rs_.random() < .62: p = q[i]+n[i]*(top[i]+(bot[i]-top[i])*(k+rs_.uniform(-.07, .07)))+t[i]*rs_.uniform(-.5, .5); BROCK.append([*v3(p[0], p[1], zg[i]+(zb[i]-zg[i])*k**1.15+rs_.uniform(-.06, .08)), round(float(rs_.uniform(.34, .78)), 2)])
@@ -204,4 +214,5 @@ for x0, y0, x1, y1, n_c in LOTROW:      # 枠線と車
         if rs_.random() < .84 and FOOT.distance(Point(q)) > 2.2: prop("car", q, sz_(q)+.045, along(m_)+(np.pi if rs_.random() < .5 else 0)+rs_.normal(0, .015), int(rs_.choice([4, 1, 2, 2, 6, 4, 1])), int(rs_.choice([0, 0, 0, 1, 1, 2, 3, 4, 5, 6])))
 exec(_HS['MESH']); exec(_TS['MESH']); exec(_KS['MESH']); exec(_YS['MESH']); exec(_NS['MESH']); exec(_KT['MESH'])
 _ns = dict(globals()); exec(_RS['MESH'], _ns); HEDGE = _ns['HEDGE']; exec(_FS['MESH']); FH_ = HEDGE[:]      # 変数名がぶつからないよう別の名前空間で実行
+exec(_GDS["MESH"]); exec(_GDS["RIVER"])
 _f = lambda a: np.asarray(a, np.float32); put("lane", _f(LA), _f(LU), _f(LK)); put("mason", _f(MA), _f(MU), _f(MK)); put("collider", _f(CO_))

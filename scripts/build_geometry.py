@@ -55,7 +55,8 @@ for m in ("77", "78", "87", "88"):
         r = [np.array(q.text.split(), float).reshape(-1, 3) for q in e.iter(G+"posList")]; r = [np.array(fwd(q[:, 0], q[:, 1])).T for q in r]
         rp.append(Polygon(r[0], r[1:]).buffer(0)); e.clear()
 ROAD = unary_union(rp).intersection(corebox).simplify(.12); log("road m2", int(ROAD.area))
-brl = unary_union([LineString(g) for _, t, g, _ in W if t.get("bridge") and (t.get("highway") or t.get("railway"))]).buffer(9)
+CZR = CZ.copy()
+brl = unary_union([LineString(g) for _, t, g, _ in W if t.get("bridge") and (t.get("highway") or t.get("railway")) and LineString(g).distance(Point(-78, -42)) > 5]).buffer(9)
 WATER = WATER.difference(ROAD.difference(brl).buffer(1.2)).buffer(-.4).buffer(.4)      # 川沿いの道路に水面を重ねない
 CX, CY = np.meshgrid(cx, cy); inw = shapely.contains_xy(WATER.buffer(1.0), CX, CY)
 WZ = gaussian_filter(minimum_filter(CZ, 7), 3)+.25
@@ -98,6 +99,7 @@ _m = _r&(CZ > _z+.15); log("road spikes cut", int(_m.sum()), "max", round(float(
 _e, _ei = distance_transform_edt(~_r, return_indices=True); _m = ~_r&shapely.contains_xy(ROAD.buffer(CSTEP*1.45), CX, CY)&~inw&(np.hypot(CX+60, CY) < 260)&(_e < 1.6); CZ = np.where(_m, np.minimum(CZ, CZ[tuple(_ei)]+.3), CZ)      # 路面の三角形が擁壁側の格子点へ引っぱられないように
 # 車道橋のたもと: 川岸へ落ち込む路面を橋の高さに保つ
 _RS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/railway.py', encoding='utf-8').read().split('#==')[1:]}; _hc = RegularGridInterpolator((cy, cx), CZ, bounds_error=False, fill_value=None); _at0 = lambda q: _hc(np.asarray(q)[..., ::-1]); exec(_RS['TERRAIN'])
+_GDS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/guard.py', encoding='utf-8').read().split('#==')[1:]}; exec(_GDS['TERRAIN'])      # 駅の西の鉄橋と坂道
 _ends = []
 for _, t, g, _ in W:
     if t.get("bridge") and t.get("highway") in ("trunk", "unclassified", "secondary", "service"):
@@ -123,6 +125,7 @@ hroad = RegularGridInterpolator((cy, cx), CZ0, bounds_error=False, fill_value=No
 def ground(x, y):
     q = np.stack([np.ravel(y), np.ravel(x)], 1); c = (q[:, 1] >= CORE[0])&(q[:, 1] <= CORE[2])&(q[:, 0] >= CORE[1])&(q[:, 0] <= CORE[3])
     z = np.where(c, hcore(q), houter(q)); w = shapely.contains_xy(ROADW, q[:, 1], q[:, 0]); return np.where(w, hroad(q), z) if w.any() else z
+exec(_GDS['GROUND'])
 def gridtris(xs, ys, Z, hole=None):
     X, Y = np.meshgrid(xs, ys); V = np.stack([X, Y, Z], -1).reshape(-1, 3); n = len(xs)
     j, i = np.meshgrid(np.arange(len(ys)-1), np.arange(n-1), indexing="ij")
@@ -236,6 +239,7 @@ for (kind, _), ls in chains.items():
         a, b = c+nn*hw, c-nn*hw; v = lambda q, dz: np.column_stack([q, z+dz]); made = LineString(c).length > 20 and kind not in ('steps', 'rail')
         def strip(p, q, o): 
             for i in range(n-1): o += [[p[i], q[i], q[i+1]], [p[i], q[i+1], p[i+1]]]
+        if kind == "rail" and l.distance(Point(-78, -42)) < 5: continue      # 駅の西の鉄橋は guard.py で作る
         if kind != "rail" and max(np.array(ze)-ground(np.array(ends)[:, 0], np.array(ends)[:, 1])) > 4: (YST if kind == 'steps' and l.distance(Point(8, 15)) < 25 else YDL if kind != 'steps' else []).append(l); DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind)); continue
         keep_side, side = side, ([] if red else side)
         th = .35 if kind in ("footway", "steps", "path", "pedestrian") else .9
@@ -301,14 +305,14 @@ for l, pg, ze, L, kind in DECKS:
     s_ = np.arange(0, L, 1.); q_ = np.array([l.interpolate(v).coords[0] for v in s_]); lo_ = np.interp(s_, [0, L], ze)-RegularGridInterpolator((cy, cx), CZ0, bounds_error=False, fill_value=None)(q_[:, ::-1]) > 1.1
     if lo_.any() and np.ptp(s_[lo_]) > 3: _und.append(shapely.ops.substring(l, s_[lo_].min(), s_[lo_].max()).buffer(pg.area/L/2+(8 if pg.area/L > 6.5 else 2.5), cap_style="flat"))
 ROADG = ROAD.difference(unary_union(_und)).difference(dk.intersection(over)).difference(WATER).difference(unary_union([d[1] for d in DECKS if d[4] == "rail"]))
-RZ = lift(CZ0); exec(_LS['LOTS'])
+RZ = lift(CZ0); exec(_LS['LOTS']); exec(_GDS['ROAD'])
 _rf = [drape(ROADG, RZ, .05)]
 for l, pg, ze, L, kind in DECKS:      # 橋のたもとの、道路と橋面のすき間を橋の高さで埋める
     if kind in ("trunk", "unclassified", "secondary", "service"):
         for e_, z_ in ((l.coords[0], ze[0]), (l.coords[-1], ze[1])):
             q_ = ROAD.intersection(Point(e_).buffer(13)).difference(ROADG).difference(unary_union([d[1] for d in DECKS if d[4] != "rail"]))
             if q_.area > .5: _rf.append(drape(q_.buffer(.05), RZ, .055))
-_rf.append(drape(LOTU, CZ, .04)); _rf = np.concatenate(_rf); _n = np.cross(_rf[:, 1]-_rf[:, 0], _rf[:, 2]-_rf[:, 0]); _ok = np.abs(_n[:, 2]) > .76*np.linalg.norm(_n, axis=1); _m = _rf.mean(1); _ok &= ~(shapely.contains_xy(LineString([(459.5, 68.8), (447, 36)]).buffer(16), _m[:, 0], _m[:, 1]) & (_m[:, 2] < -9.0)); log("steep road faces removed", int((~_ok).sum())); put("road", _rf[_ok])      # 斜面へ垂れた路面は地面を見せる
+_rf.append(drape(LOTU, CZ, .04)); _rf.append(ustrip(-UWR-.05, UWL+.3, .05)); _rf = np.concatenate(_rf); _n = np.cross(_rf[:, 1]-_rf[:, 0], _rf[:, 2]-_rf[:, 0]); _ok = np.abs(_n[:, 2]) > .76*np.linalg.norm(_n, axis=1); _m = _rf.mean(1); _ok &= ~(shapely.contains_xy(LineString([(459.5, 68.8), (447, 36)]).buffer(16), _m[:, 0], _m[:, 1]) & (_m[:, 2] < -9.0)); log("steep road faces removed", int((~_ok).sum())); put("road", _rf[_ok])      # 斜面へ垂れた路面は地面を見せる
 exec(_RS['TRACK'])
 put("water", drape(WATER, WZ, 0))
 

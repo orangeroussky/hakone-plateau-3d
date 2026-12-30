@@ -65,7 +65,7 @@ for ln in sorted(shapely.get_parts(shapely.line_merge(_al) if _al.geom_type == "
             o = next((o for o in np.arange(1., 5.5, .15) if not ROAD.contains(Point(p+m*o))), None)
             if o is None: continue
             q = p+m*(o+.62)
-            if ROAD.distance(Point(q)) < .42 or WATER.distance(Point(q)) < 9 or _no.contains(Point(q).buffer(.3)) or not Point(q).buffer(.3).disjoint(FOOT) or np.hypot(*(_pp-q).T).min() < 17: continue
+            if ROAD.distance(Point(q)) < .42 or WATER.distance(Point(q)) < 9 or GL.distance(Point(q)) < 4.5 or LineString(UQ).distance(Point(q)) < 5 or _no.contains(Point(q).buffer(.3)) or not Point(q).buffer(.3).disjoint(FOOT) or np.hypot(*(_pp-q).T).min() < 17: continue
             got.append((s, q, float(ground(*q)[0]), t))
         if best is None or len(got) > len(best): best = got
     for s, q, z, t in best or []:

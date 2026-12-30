@@ -51,7 +51,7 @@ for l in TRL:
         last = None
         for k in range(6, n-3):         # 電柱
             q = a[k]+nn[k]*sg*.34
-            if s == (0 if nn[len(nn)//2][1] > 0 else 1) and ok[k] and FOOT.distance(Point(q)) > .45 and (last is None or k-last >= 27) and not (-75 < q[0] < 45 and q[1] > -60) and dk.distance(Point(q)) > 2: poles.append((len(SEC), q, za[k])); last = k
+            if s == (0 if nn[len(nn)//2][1] > 0 else 1) and ok[k] and FOOT.distance(Point(q)) > .45 and (last is None or k-last >= 27) and not (-75 < q[0] < 45 and q[1] > -60) and dk.distance(Point(q)) > 2 and GL.distance(Point(q)) > 4.5: poles.append((len(SEC), q, za[k])); last = k
     SEC.append((c, d, nn, ex, fd, on_))
 def zebra(p):
     j = min(((np.hypot(*(s[0]-p).T).min(), k) for k, s in enumerate(SEC)))[1]; c, d, nn = SEC[j][:3]; k = int(np.hypot(*(c-p).T).argmin())
@@ -97,7 +97,7 @@ for s, sg in ((0, 1), (1, -1)):
     last = -99
     for k in range(4, n):
         q = c[k]+nn[k]*sg*(ex[k, s]+.35)
-        if s == int(np.median(wd[:, 0]) > np.median(wd[:, 1])) ^ 1 and offr[k] and not riv[k] and k-last > 29 and ROAD.distance(Point(q)) > .2 and FOOT.distance(Point(q)) > .4 and ex[k, s] < 7: poles.append((90, q, sz_(q))); last = k
+        if s == int(np.median(wd[:, 0]) > np.median(wd[:, 1])) ^ 1 and offr[k] and not riv[k] and k-last > 29 and ROAD.distance(Point(q)) > .2 and FOOT.distance(Point(q)) > .4 and ex[k, s] < 7 and GL.distance(Point(q)) > 4.5: poles.append((90, q, sz_(q))); last = k
 WIRES = []
 for (g0, p, z), (g1, q, z2) in zip(poles[:-1], poles[1:]):
     if g0 == g1 and np.hypot(*(q-p)) < 48:

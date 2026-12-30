@@ -16,7 +16,7 @@ for nm, l in CLN:
 KD = cKDTree(np.concatenate(PT)); TGA = np.concatenate(TG); DKA = unary_union([d[1] for d in DECKS]).buffer(7); AJ = Point(50, -27)
 weirs, wt_ = [], []; rocks2 = []
 # 堰・石組み・早瀬の位置は国土地理院の空中写真(全国最新写真)で読み取った座標 (x東 y北, 高さ)
-for A_, B_, h in (((78, 13), (89, -4), 1.0), ((30, -33), (45, -44), .6), ((20, -45), (33, -58), .6), ((-68, -160), (-58, -168), .55), ((-211, -252), (-216, -278), 1.1), ((338, 91), (338, 63), .95), ((570, 24), (566, 4), 1.1)):
+for A_, B_, h in (((78, 13), (89, -4), 1.0), ((30, -33), (45, -44), .6), ((20, -45), (33, -58), .6), ((-68, -160), (-58, -168), .55), ((-76, -177), (-63, -186), .8), ((-211, -252), (-216, -278), 1.1), ((338, 91), (338, 63), .95), ((570, 24), (566, 4), 1.1)):
     if 1:
         A_, B_ = np.array(A_, float), np.array(B_, float); p = (A_+B_)/2; n = (B_-A_)/np.hypot(*(B_-A_)); t = np.array([-n[1], n[0]]); t = t*np.sign(t@TGA[KD.query(p)[1]]); cut = LineString([p-n*24, p+n*24]).intersection(WATER); segs = [g for g in (cut.geoms if hasattr(cut, "geoms") else [cut]) if g.geom_type == "LineString" and g.length > 4]
         if segs:
@@ -44,21 +44,21 @@ def bed_(P_, w_, gap, sz, reg, wave=True):      # 水面から頭を出す石の
 for P_, w_ in (([(87, 6), (104, 14)], 13), ([(-212, -265), (-197, -266)], 13)): bed_(P_, w_, 1.5, .62, False)      # 堰の下の捨て石
 for P_ in ([(-410, -398), (-427, -399)], [(-509, -398), (-535, -400)], [(-577, -391), (-598, -389)]): bed_(P_, 9, 1.55, .6, True)      # 須雲川の石組み
 for P_ in ([(-8, -62), (-22, -80), (-34, -110), (-44, -140)], [(-300, -200), (-280, -225), (-262, -250)], [(-325, -330), (-345, -350)]): bed_(P_, 10, 2.1, .55, False)      # 早瀬の転石
-for P_, w_, g_ in (([(100, 12), (135, 38), (170, 47), (220, 60), (270, 67), (318, 70)], 9.5, 1.45), ([(386, 72), (412, 66), (441, 56)], 10, 1.45), ([(458, 50), (480, 44), (503, 36)], 8, 1.5), ([(342, 78), (350, 78)], 11, 1.6)): bed_(P_, w_, g_, 1.05, False, False)      # 一面に並ぶ川石(空中写真)
+for P_, w_, g_ in (([(-6, -58), (-22, -80), (-34, -110), (-46, -140), (-56, -156)], 11, 1.9), ([(-72, -196), (-90, -214), (-112, -226)], 9, 2.1), ([(100, 12), (135, 38), (170, 47), (220, 60), (270, 67), (318, 70)], 9.5, 1.45), ([(386, 72), (412, 66), (441, 56)], 10, 1.45), ([(458, 50), (480, 44), (503, 36)], 8, 1.5), ([(342, 78), (350, 78)], 11, 1.6)): bed_(P_, w_, g_, 1.05, False, False)      # 一面に並ぶ川石(空中写真)
 wt_ = np.array(wt_); nz_ = np.cross(wt_[:, 1]-wt_[:, 0], wt_[:, 2]-wt_[:, 0])[:, 2]; wt_[nz_ < 0] = wt_[nz_ < 0][:, ::-1]; put("water", np.concatenate([drape(WATER, WZ, 0), wt_]))
 for ring in [r for p in (WATER.geoms if hasattr(WATER, "geoms") else [WATER]) for r in [p.exterior, *p.interiors]]:   # 水際の巨石
     for s in np.arange(0, ring.length, 1.15):
         q = np.array(ring.interpolate(s+rv.uniform(0, .8)).coords[0])+rv.normal(0, .55, 2)
         if RL.distance(Point(q)) < 260 or LOOP.distance(Point(q)) < 70 or AJ.distance(Point(q)) < 200: rocks2.append((q, rv.uniform(.22, .55)*(1.5 if rv.random() < .08 else 1), None))
-_lw = unary_union([LineString(RP), LOOP, SPATH]) if 'SPATH' in globals() else LOOP; _nb = set()
+_lw = unary_union([LineString(RP), LOOP, SPATH]) if 'SPATH' in globals() else LOOP; _nb = set(); _rvl = LineString(RVQ)
 for ring in [r for p in (WATER.geoms if hasattr(WATER, "geoms") else [WATER]) for r in [p.exterior, *p.interiors]]:   # 岸に積まれた黒紫の川石(利用者提供の写真で確認)。橋のたもと一帯だけ立体で並べる
     for k_, o_ in enumerate((.7, 1.5, 2.3, 3.1, 3.9)):
         for s in np.arange(.4*(k_ % 2), ring.length, .95):
             c_ = np.array(ring.interpolate(s).coords[0])
-            if AJ.distance(Point(c_)) > 125: continue
+            if AJ.distance(Point(c_)) > 125 and (_rvl.distance(Point(c_)) > 13 or k_ > 3): continue
             t_ = np.array(ring.interpolate(min(s+.6, ring.length)).coords[0])-np.array(ring.interpolate(max(s-.6, 0)).coords[0]); n_ = np.array([-t_[1], t_[0]])/(np.hypot(*t_)+1e-9); q = c_+n_*o_
             if WATER.contains(Point(c_+n_*.3)): q = c_-n_*o_
-            if not WATER.contains(Point(q)) and _lw.distance(Point(q)) > 1.9 and not DK5.contains(Point(q)): rocks2.append((q+rv.normal(0, .10, 2), rv.uniform(.46, .74), None))
+            if not WATER.contains(Point(q)) and _lw.distance(Point(q)) > 1.9 and not DK5.contains(Point(q)): (AJ.distance(Point(c_)) <= 125 or rv.random() < .62) and rocks2.append((q+rv.normal(0, .10 if AJ.distance(Point(c_)) <= 125 else .42, 2), rv.uniform(.46, .74) if AJ.distance(Point(c_)) <= 125 else rv.uniform(.24, .80), None))
 Q = np.array([r[0] for r in rocks2]); ZG, ZW = ground(Q[:, 0], Q[:, 1]), wz_(Q); inW = shapely.contains_xy(WATER, *Q.T); far_road = ~shapely.contains_xy(ROAD.buffer(.5), *Q.T)
 PR["rock"] = [r for r in PR["rock"] if rv.random() < .5]+[[round(float(q[0]), 2), round(float((zw if iw or dz is not None else zg)+(dz or 0)), 2), round(float(-q[1]), 2), round(float(sz), 2)] for (q, sz, dz), zg, zw, iw, ok in zip(rocks2, ZG, ZW, inW, far_road) if ok]
 # 流れの地図: RG=向き(長さで白波の強さ) B=岸からの符号付き距離(4段階/m)

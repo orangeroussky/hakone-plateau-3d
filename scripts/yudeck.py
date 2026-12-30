@@ -20,6 +20,7 @@ for l in YST:      # 駅の正面の2本
     YFL += [[a, m-d*.6, 2.0, za, zm, 1], [m+d*.6, b, 2.0, zm, zb, 1]]
 YLD = [[_box(yw, 5.2, 6.9, -2.15, 1.05), YLW], [_box(_kq, 12.85, 17.35, -6.9, -5.3), YLK]]      # 踊り場
 for i in (4, 6): a, b = YFL[i][1], YFL[i+1][0]; YLD.append([LineString([a, b]).buffer(1.0, cap_style="flat"), YFL[i][4]])
+YSTP = unary_union([LineString([a, b]).buffer(w/2+.25, cap_style="flat") for a, b, w, *_ in YFL]+[P.buffer(.25) for P, _ in YLD])
 #  手すりを付けない所: 階段の上り口・店と駅の入口・エレベーターの扉
 _un = lambda a, b: (b-a)/np.hypot(*(b-a)); YTOP = [i for i, f in enumerate(YFL) if f[4] > YZ(f[1])-.3]      # デッキまで上りきる階段
 YOP = unary_union([LineString([YFL[i][1]-_un(*YFL[i][:2])*.6, YFL[i][1]+_un(*YFL[i][:2])*.9]).buffer(YFL[i][2]/2-.02, cap_style="flat") for i in YTOP]+[_box(_kq, 10.8, 11.75, -5.1, -2.3), _hb(26.45, 32.95, -2.1, .4), _hb(-13.9, -11.0, 1.5, 4.7).intersection(FOOT.buffer(.12)), _box(yw, 1.9, 2.4, -3.45, -1.85)])
