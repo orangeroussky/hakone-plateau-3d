@@ -55,10 +55,10 @@ def vehicle(S, hi):
         p.box((0, sg*(W-.045), S["bot"]+.05), (S["wx"][0]-S["wx"][1]-2*r-.16, .06, .1), "#131415", 3, .02 if hi else 0)
         if S.get("lamp_side", 1):
             q = S["head"]; p.region([(hl-.28, q[2]), (hl-.0, q[2]), (hl, q[3]), (hl-.2, q[3])], (0, 2), F, "#59646a", 8, rim, .008, -.004)
-            q = S["tail"]; p.region([(-hl-.01, q[2]), (-hl+.17, q[2]), (-hl+.13, q[3]), (-hl-.01, q[3])], (0, 2), F, "#8c1210", 5, rim, .008, -.004)
     zf = S["front"]; p.region(rounded(zf["glass"], .06, 3), (1, 2), lambda c, n: n.x > .12 and c.z > S["belt"]-.05, GLS, 4, rim, .02, -.006); p.region(rounded(S["rear"], .06, 3), (1, 2), lambda c, n: n.x < -.12 and c.z > S["belt"]-.05, GLS, 4, rim, .02, -.006)
     for sg in (1, -1):
-        for fr, q, c, e in ((1, S["head"], "#59646a", 8), (-1, S["tail"], "#8c1210", 5)):
+        q = S["tail"]; zc = (q[2]+q[3])/2; tp_ = [t_ for t_ in S["top"] if t_[0] < 0][:6]; xr = float(np.interp(q[3], [t_[1] for t_ in tp_], [t_[0] for t_ in tp_]))+.012; p.box((xr+.085, sg*((q[0]+q[1])/2-.02), zc), (.2, q[1]-q[0]+.02, q[3]-q[2]), "#8c1210", 5, .05 if hi else 0, 3); hi and p.box((xr-.013, sg*((q[0]+q[1])/2-.01), q[2]+(q[3]-q[2])*.36), (.012, (q[1]-q[0])*.62, (q[3]-q[2])*.2), "#d9d2c6", 3, .004)
+        for fr, q, c, e in ((1, S["head"], "#59646a", 8),):
             y0, y1 = sorted((sg*q[0], sg*q[1])); p.region([(y0, q[2]), (y1, q[2]), (y1, q[3]), (y0, q[3])], (1, 2), FRONT(fr, .35), c, e, (CHR, 4) if hi and fr > 0 else rim, .01, -.012)
         if hi and "turn" in S: q = S["turn"]; y0, y1 = sorted((sg*q[0], sg*q[1])); p.region([(y0, q[2]), (y1, q[2]), (y1, q[3]), (y0, q[3])], (1, 2), FRONT(1, .35), "#c96a17", 3, rim, .006, -.004); p.region([(y0, q[2]), (y1, q[2]), (y1, q[3]), (y0, q[3])], (1, 2), FRONT(-1, .35), "#b9561a", 3, rim, .006, -.004)
     if hi:

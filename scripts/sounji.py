@@ -31,10 +31,13 @@ def sj_coll(P, z0, z1):
 def sj_rect(key, u0, u1, v0, v1, z0, z1): c, u, v = _fr(SJ[key][:2], SJ[key][2]); sj_coll([c+u*a+v*b for a, b in ((u0, v0), (u1, v0), (u1, v1), (u0, v1), (u0, v0))], z0, z1)
 sj_rect("hondo", -9.85, 9.85, -5.85, 5.85, 25.5, 28.6)
 for k_ in ("wallw", "walle"): sj_coll(SJ[k_], 25, 27.6)
+_c, _u, _v = _fr(SJ["gate"][:2], SJ["gate"][2])
+for (x_, y_), r_, h_ in [(q_, .095, 1.25) for q_ in (_c+_u*4.6+_v*4.2, _c-_u*4.6+_v*4.2, (9.2, -345.4), (-3.4, -343.4), (-25.5, -326.4))]+[((8.4, -341.6), .22, .55)]:      # 石灯籠・手水鉢
+    g_ = float(ground(x_, y_)[0]); sj_coll([np.array([x_+a_*r_, y_+b_*r_]) for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))], g_-.2, g_+h_)
 for s_ in (-1, 1): sj_rect("gate", *sorted((s_*2.12, s_*5.3)), -.03, .03, 26.5, 29); sj_rect("tgate", *sorted((s_*1.62, s_*3.5)), -.03, .03, 25.5, 27.9)
 sj_rect("bell", -2.42, 2.42, -2.42, 2.42, 25.5, 26.75); sj_rect("inari", -.8, .8, -.7, .7, 26, 28.4); sj_rect("grave", -4.1, 4.1, 1.55, 1.85, 27, 28.4); sj_rect("grave", -3.8, 3.8, -.3, 1.4, 27, 27.85)
 # 木を避ける所・植える所
-SJ_CLEAR = unary_union([LineString([(20.3, -406), (13.3, -352)]).buffer(3.6), LineString(SJ["lane"]).buffer(3.4), Point(4, -346.5).buffer(5.5), LineString([(-14, -345), (15, -340)]).buffer(4.5), Point(-28, -326).buffer(4.5), Point(26.8, -347).buffer(4.8), LineString(SJ["wallw"]).buffer(1.3), LineString(SJ["walle"]).buffer(1.3), Polygon([(-68, -362), (-33, -360), (-31, -341), (-45, -318), (-60, -317), (-70, -340)])])
+SJ_CLEAR = unary_union([LineString([(20.3, -406), (13.3, -352)]).buffer(3.6), LineString(SJ["lane"]).buffer(3.4), Point(4, -346.5).buffer(5.5), LineString([(-14, -345), (15, -340)]).buffer(4.5), Point(-28, -326).buffer(4.5), LineString([(-16, -316.7), (-5.6, -316.7)]).buffer(3.4), Point(26.8, -347).buffer(4.8), LineString(SJ["wallw"]).buffer(1.3), LineString(SJ["walle"]).buffer(1.3), Polygon([(-68, -362), (-33, -360), (-31, -341), (-45, -318), (-60, -317), (-70, -340)])])
 _gx, _gy = np.arange(-76, 66.1, 1.), np.arange(-420, -293.9, 1.); _GX, _GY = np.meshgrid(_gx, _gy)
 json.dump(dict(SJ, gx=[-76, 1, len(_gx)], gy=[-420, 1, len(_gy)], g=(ground(_GX, _GY).reshape(_GX.shape)-SJ_Z).round(3).tolist()), open(ROOT/"data/sounji.json", "w"))
 STATION.update({k_: [SJ_O[0], SJ_Z, -SJ_O[1], 0, cx_, -cy_] for k_, cx_, cy_ in (("sj1", 2, -338), ("sj2", 22, -385), ("sj3", -50, -340))})

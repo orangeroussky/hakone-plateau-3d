@@ -70,7 +70,31 @@ for _, t, g, _ in W:
 _cl &= ~inw; dc_, ci_ = distance_transform_edt(~_cl, return_indices=True); dc_ = dc_*CSTEP; _cap = CZ[tuple(ci_)]+.03+np.maximum(0, dc_-7)*.3; _m = (shapely.contains_xy(ROAD.buffer(1.2), CX, CY)&(dc_ < 10)|shapely.contains_xy(ROAD.buffer(CSTEP*1.6), CX, CY)&(dc_ < 7.5))&(CZ > _cap)&(CZ < _cap+4.5)
 log("road cap cells", int((_m&(CZ > _cap+.3)).sum()), "max", round(float((CZ-_cap)[_m].max()), 2)); CZ = np.where(_m, _cap, CZ)
 exec(open(ROOT/"scripts/station.py", encoding="utf-8").read().split("#==PART2")[0])      # 駅構内(線路・ホーム)の地盤
+# 線路敷: 山裾で砂利がめくれ上がらないよう、縦断をならした平らな帯にして山側は擁壁の勾配で切る
+from scipy.ndimage import grey_opening, gaussian_filter1d
+_rz = np.full(CZ.shape, np.nan); _hc = RegularGridInterpolator((cy, cx), CZ, bounds_error=False, fill_value=None)
+for l_ in shapely.get_parts(shapely.ops.linemerge([LineString(g) for _, t, g, _ in W if t.get("railway") == "rail" and not t.get("bridge") and not t.get("tunnel")]).intersection(corebox)):
+    if l_.length < 8: continue
+    q_ = np.array([l_.interpolate(s_).coords[0] for s_ in np.arange(0, l_.length, .7)]); z_ = gaussian_filter1d(grey_opening(_hc(q_[:, ::-1]), min(57, len(q_)), mode="nearest"), 12, mode="nearest"); i_ = np.rint((q_[:, 0]-CORE[0])/CSTEP).astype(int); j_ = np.rint((q_[:, 1]-CORE[1])/CSTEP).astype(int); m_ = (i_ >= 0)&(j_ >= 0)&(i_ < len(cx))&(j_ < len(cy)); _rz[j_[m_], i_[m_]] = z_[m_]
+_rd, ri2_ = distance_transform_edt(np.isnan(_rz), return_indices=True); _rd = _rd*CSTEP; _t = _rz[tuple(ri2_)]; _ok = ~_in&~inw&~shapely.contains_xy(ROAD.buffer(CSTEP), CX, CY)
+log("rail bed max cut", round(float((CZ-_t)[_ok&(_rd < 3.6)].max()), 1)); _ok |= (_rd < 3.1)&~_in&~inw&~shapely.contains_xy(ROAD, CX, CY); CZ = np.where(_ok&(_rd < 3.6), _t, np.where(_ok&(_rd < 14), np.clip(CZ, _t-np.maximum(0, _rd-3.6)*.8, _t+(_rd-3.6)*2.2), CZ))
 CZ[inw] = np.minimum(CZ[inw], WZ[inw]-.55)
+# 道の下に残る沢筋などの短いくぼみ: 中心線の縦断を16m幅で閉じ、路面をその高さまで埋める
+from scipy.ndimage import grey_closing
+_ll = shapely.ops.linemerge([LineString(g) for _, t, g, _ in W if t.get("highway") in _car and not t.get("bridge") and not t.get("tunnel")]); _cz = np.full(CZ.shape, np.nan); _hc = RegularGridInterpolator((cy, cx), CZ, bounds_error=False, fill_value=None)
+for l_ in shapely.get_parts(_ll):
+    q_ = np.array([l_.interpolate(s_).coords[0] for s_ in np.arange(0, l_.length, .7)]); 
+    if len(q_) < 30: continue
+    z_ = grey_closing(_hc(q_[:, ::-1]), 33, mode="nearest"); i_ = np.rint((q_[:, 0]-CORE[0])/CSTEP).astype(int); j_ = np.rint((q_[:, 1]-CORE[1])/CSTEP).astype(int); m_ = (i_ >= 0)&(j_ >= 0)&(i_ < len(cx))&(j_ < len(cy)); _cz[j_[m_], i_[m_]] = z_[m_]
+dq_, qi_ = distance_transform_edt(np.isnan(_cz), return_indices=True); _t = _cz[tuple(qi_)]-.03; _rd = distance_transform_edt(~shapely.contains_xy(ROAD.buffer(1.2), CX, CY))*CSTEP; _t = _t-np.maximum(0, _rd-1.5)*.35; _m = (_rd < 6)&~inw&(dq_*CSTEP < 11)&(CZ < _t-.12)&(CZ > _t-3)
+log("road dips filled", int(_m.sum()), "max", round(float((_t-CZ)[_m].max()), 2)); CZ = np.where(_m, _t, CZ)
+# 擁壁際で路面が三角に尖るのを防ぐ: 路面の中では隣り合う高低差を勾配30%までに抑える
+_r = shapely.contains_xy(ROAD.buffer(1.2).difference(brl.intersection(WATER.buffer(14))), CX, CY)&~inw&(np.hypot(CX+60, CY) < 260); _z = np.where(_r, CZ, 1e9)
+for _ in range(30):
+    for a_, b_ in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        for s_ in (1, -1): _z = np.where(_r, np.minimum(_z, np.roll(_z, (s_*a_, s_*b_), (0, 1))+.3*CSTEP*np.hypot(a_, b_)), 1e9)
+_m = _r&(CZ > _z+.15); log("road spikes cut", int(_m.sum()), "max", round(float((CZ-_z)[_m].max()), 2) if _m.any() else 0); CZ = np.where(_m, _z, CZ)
+_e, _ei = distance_transform_edt(~_r, return_indices=True); _m = ~_r&shapely.contains_xy(ROAD.buffer(CSTEP*1.45), CX, CY)&~inw&(np.hypot(CX+60, CY) < 260)&(_e < 1.6); CZ = np.where(_m, np.minimum(CZ, CZ[tuple(_ei)]+.3), CZ)      # 路面の三角形が擁壁側の格子点へ引っぱられないように
 # 車道橋のたもと: 川岸へ落ち込む路面を橋の高さに保つ
 _ends = []
 for _, t, g, _ in W:
@@ -301,6 +325,7 @@ for nm, b, mk in (("core", CORE, incore), ("outer", OUTER, ~incore)):
     col[mk] = im[((1-uv[..., 1])*hh).astype(int).clip(0, hh-1), (uv[..., 0]*ww).astype(int)].mean(1)[mk]
 gw = np.array([np.bincount(rid, A_*col[:, k], len(foot)) for k in range(3)]).T/np.maximum(np.bincount(rid, A_, len(foot)), .01)[:, None]
 veg = (gw[:, 1] > gw[:, 0]*1.05)&(gw[:, 1] > gw[:, 2]*1.08)&(gw.mean(1) < .34) | (gw.mean(1) < .12); pl = veg[rid]; log("plain roofs", int(veg.sum()), "/", len(veg))
+_fj = json.load(open(ROOT/"public/facades.json")); json.dump([[*q_, *([.30, .31, .33] if veg[k_] else np.clip(gw[k_], 0, 1).round(3).tolist())] for k_, q_ in enumerate(_fj)], open(ROOT/"public/facades.json", "w"))      # 軒・棟瓦に使う屋根の平均色
 put("roof_core", roofs[incore&~pl], uvof(roofs[incore&~pl], CORE)); put("roof_outer", roofs[~incore&~pl], uvof(roofs[~incore&~pl], OUTER)); put("roof_plain", roofs[pl])
 
 # ---------- 樹木 ----------

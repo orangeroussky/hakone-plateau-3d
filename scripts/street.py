@@ -29,14 +29,14 @@ def ribbon(a, b, za, zb, ok, out, meta, val):
             out.append(t)
             if meta is not None: u = val(k); u = np.array(u); meta.append(u[:, ::-1] if fl else u)
 def stripe(c, nn, o, w, ok, col):
-    a, b = c+nn*(o-w/2)[:, None], c+nn*(o+w/2)[:, None]; ribbon(a, b, surface(*a.T)+.035, surface(*b.T)+.035, ok, paint, paintc, lambda k: np.full((2, 3, 2), [col, .5]))
+    a, b = c+nn*(o-w/2)[:, None], c+nn*(o+w/2)[:, None]; up_ = lambda v: np.maximum(v, (np.roll(v, 1)+np.roll(v, -1))/2); ribbon(a, b, up_(surface(*a.T))+.045, up_(surface(*b.T))+.045, ok, paint, paintc, lambda k: np.full((2, 3, 2), [col, .5]))
 def sidewalk(c, d, nn, sg, i0_, i1_, ok, kind):
     a, b = c+nn*(sg*i0_)[:, None], c+nn*(sg*i1_)[:, None]; m = (a+b)/2; sf = lambda q: gaussian_filter1d(surface(*q.T), 1.5); za = sf(a)+.17; zm = np.maximum(sf(m)+.15, za-.05); zb = np.maximum(sf(b)+.15, za-.05); L = np.arange(len(c))*1.%(480 if kind == 0 else 1e9); w_ = i1_-i0_
     uv = lambda x0, x1: (lambda k: [[[kind*2000+L[k]*2, x0(k)], [kind*2000+L[k]*2, x1(k)], [kind*2000+(L[k]+1)*2, x1(k+1)]], [[kind*2000+L[k]*2, x0(k)], [kind*2000+(L[k]+1)*2, x1(k+1)], [kind*2000+(L[k]+1)*2, x0(k+1)]]])
     ribbon(a, m, za, zm, ok, walk, walkuv, uv(lambda k: 0, lambda k: w_[k]/2)); ribbon(m, b, zm, zb, ok, walk, walkuv, uv(lambda k: w_[k]/2, lambda k: w_[k]))
     a2 = a-nn*sg*.03; ribbon(a, a2, za, za-.32, ok, walk, walkuv, lambda k: np.full((2, 3, 2), [5000, 0.]))
     if kind: return a, b, za, zb      # 滝通りの川側に側溝はない
-    g2 = a-nn*sg*.48; ribbon(a2, g2, surface(*a2.T)+.045, surface(*g2.T)+.04, ok, walk, walkuv, lambda k: [[[7000+L[k]*2, .9], [7000+L[k]*2, .1], [7002+L[k]*2, .1]], [[7000+L[k]*2, .9], [7002+L[k]*2, .1], [7002+L[k]*2, .9]]]); return a, b, za, zb
+    g2 = a-nn*sg*.48; up_ = lambda v: np.maximum(v, (np.roll(v, 1)+np.roll(v, -1))/2); ribbon(a2, g2, np.minimum(up_(surface(*a2.T))+.065, za-.06), up_(surface(*g2.T))+.05, ok, walk, walkuv, lambda k: [[[7000+L[k]*2, .9], [7000+L[k]*2, .1], [7002+L[k]*2, .1]], [[7000+L[k]*2, .9], [7002+L[k]*2, .1], [7002+L[k]*2, .9]]]); return a, b, za, zb
 # ---- 国道1号 ----
 TRL = [l for l in shapely.get_parts(linemerge(TR) if TR.geom_type != "LineString" else TR) if l.length > 25 and l.distance(RL) < 60]; SEC = []; hc = 3.1; poles = []; _T = unary_union(TRL); _off = [RL.interpolate(q) for q in np.arange(60, RL.length, 1)]; _tu = [p_ for p_, q_ in zip(_off[1:], _off[:-1]) if (p_.distance(_T) > 4) != (q_.distance(_T) > 4)]; TURN = unary_union(_tu).buffer(13) if _tu else Point(9e9, 9e9)
 for l in TRL:
@@ -211,7 +211,7 @@ for q, z_ in RIVT:      # 川岸の木立
 for u_ in np.linspace(0, 1, 11):      # 紗らの脇の竹
     q = np.array([-482.6, -447.])*(1-u_)+np.array([-483.6, -424.])*u_+rs_.uniform(-.5, .5, 2)
     if FOOT.distance(Point(q)) > .4 and not RDB.contains(Point(q)): extra.append([q[0]*10, float(ground(*q)[0])*10, -q[1]*10, rs_.uniform(55, 88), 34, 84, 108, 50])
-sj_trees(np.concatenate([trees, np.array(extra).round().astype(np.int16)])).tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
+_tr = sj_trees(np.concatenate([trees, np.array(extra).round().astype(np.int16)])); _wt = shapely.contains_xy(WATER.buffer(.3), _tr[:, 0]/10, -_tr[:, 2]/10); log("trees in river removed", int(_wt.sum())); _tr[~_wt].tofile(ROOT/"public/trees.bin"); PR["wire"] = WIRES; PR["twin"] = [[*v3(*q[:2], q[2]), round(float(q[3]), 2)] for q in LAN2]
 surface = _surf0; put("paint", np.concatenate(paint), np.concatenate(paintc)); put("walk", np.concatenate(walk), np.concatenate(walkuv)); exec(open(ROOT/"scripts/windows.py", encoding="utf-8").read())
 exec(open(ROOT/"scripts/river.py", encoding="utf-8").read())
 PR["bridge"] = {}

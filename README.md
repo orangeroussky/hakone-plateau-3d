@@ -25,7 +25,9 @@
   - Wikimedia Commons: [本堂](https://commons.wikimedia.org/wiki/File:Hond%C5%8D_of_S%C5%8Dun-ji.jpg)・[北条五代の墓](https://commons.wikimedia.org/wiki/File:Late_H%C5%8Dj%C5%8D_Clan%27s_Graves.jpg)(立花左近、CC BY-SA 3.0)、[道沿いの門](https://commons.wikimedia.org/wiki/File:Sounzenji,Temple,Odawara_-_panoramio.jpg)(ikm、CC BY-SA 3.0)
   - Flickr(CCライセンス): cyberwonk さんの [本堂](https://www.flickr.com/photos/cyberwonk/25450041351/)・[梵鐘](https://www.flickr.com/photos/cyberwonk/15079307583/)・[惣門](https://www.flickr.com/photos/cyberwonk/53016542698/)
   - Mapillary: mura さん(2018年1月14日、CC BY-SA)の門前と参道
-  - 推定したもの: 北条五代の墓の正確な位置、墓地の墓石、境内の庭石と植木、小堂と石碑の位置
+  - 推定したもの: 北条五代の墓の正確な位置、墓地の墓石、境内の庭石と植木、小堂と石碑の位置、石灯籠・手水鉢・掲示板・五輪塔(供養塔)・本堂裏の枯山水の位置と形、障子の桟や釘隠しなどの細部
+- 道順と早雲寺の周りの建物には、軒の出・雨樋・棟・屋上の立ち上がり・土台・柱形・胴差しを `scripts/trim.py` で立体として足しています。寸法は一般的な値による推定です。壁の汚れ・ひび・外装材の種類・店内の商品も演出です。
+- 線路敷と、駅に近い道路の一部は、地形データの格子(3m)では擁壁際が尖って見えるため、縦断と横断をならしています。
 - 建物の輪郭は PLATEAU と OpenStreetMap を重ねて照合し(経路と早雲寺の近くでは重なりの中央値99.9%)、階数は OpenStreetMap の `building:levels` を優先しています。
 - 川の堰と石組みの位置、駐車場の車の列、早雲寺の樹冠の範囲は、国土地理院の空中写真(全国最新写真)から読み取った座標です。堰の高さと車の車種・色は推定です。
 - 駅前と商店街は Flickr の [Yuan](https://www.flickr.com/photos/js755332/43792175992/) さん・[jun560](https://www.flickr.com/photos/47741487@N06/52742335649/) さんの写真(CCライセンス)とも見比べました。

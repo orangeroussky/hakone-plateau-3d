@@ -57,6 +57,7 @@ rl = rail.buffer(2.5); plat = [i for i in range(nb) if -10 < cen[i][0] < 190 and
 for i in plat: style[i] = (9, (.74, .73, .68), (.05, .05, .055), 0)
 log("platform", [(i, cen[i].round().tolist(), round(area[i]), round(hh_[i], 1)) for i in plat], "station", [i for i in range(nb) if style[i] and style[i][0] == 3])
 shop = np.array([f.distance(street) < 17 for f in foot])
+_named = {i for i in range(nb) if style[i]}
 for i in range(nb):
     if style[i]: continue
     h = zlib.crc32(b"%d" % i) % 997
@@ -72,6 +73,10 @@ for e in OB_:      # 階数: OSM の building:levels を優先(階高が不自�
     for i in FT.query(pg):
         if pg.intersection(foot[i]).area > .6*foot[i].union(pg).area and 2.35 <= max(hh_[i], 2.6)/int(q_) <= 5.7: lv_ += int(nF[i] != int(q_)); nF[i] = int(q_)
 FH = np.maximum(hh_, 2.6)/nF; log("levels from OSM, changed", lv_)
+for i in range(nb):      # 一般の建物は同じ色が並ばないように、色みと明るさを棟ごとに散らす
+    if i in _named or style[i][0] not in (0, 1, 7, 10): continue
+    q_ = lambda k: zlib.crc32(b"%s%d" % (k, i)) % 1000/1000
+    t_ = [(1.0, 1.0, .97), (.93, .98, 1.05), (1.06, .98, .90), (.98, 1.0, .98), (1.05, .96, .93), (.90, .93, .96)][int(q_(b"h")*6)]; v_ = .80+.38*q_(b"v"); c_ = np.array(style[i][1])*t_*v_; g_ = c_.mean(); c_ = g_+(c_-g_)*(.45+.8*q_(b"s")); style[i] = (style[i][0], tuple(np.clip(c_, .04, .92).round(3).tolist()), *style[i][2:])
 json.dump([[s_[0], *s_[1], *s_[2], int(shop[i]), int(nF[i])] for i, s_ in enumerate(style)], open(ROOT/"public/facades.json", "w"))
 SIGN = []; hw = 5.0; arc = 0; NRT = unary_union([street, R])
 def yaw(n): return round(float(np.arctan2(n[0], -n[1])), 3)
@@ -80,6 +85,7 @@ def flat(w_):
     i, p0, p1, n, zl, zh, L_, e0, e1 = w_; return (i, p0, p1, n, zl, min(e0, e1), L_, abs(e0-e1) < .4 and zh-min(e0, e1) < .4)
 KAI = int(np.hypot(cen[:, 0]+442.6, cen[:, 1]+432.1).argmin())
 OFFT = unary_union([LineString(g) for _, t, g, _ in W if t.get('highway') in ('unclassified', 'residential', 'service', 'tertiary', 'secondary')]+[R.difference(TR.buffer(4))])
+TRZ = unary_union([R, box(-45, -400, 60, -315)]).buffer(85); shapely.prepare(TRZ); TRN = {i for i in range(nb) if area[i] > 3 and corebox.contains(foot[i].centroid) and TRZ.intersects(foot[i])}      # 立体の縁を付ける棟(trim.py)
 front = {}      # 建物 -> 道路に面する最長の壁
 for w_ in WP:
     w_ = flat(w_)
@@ -101,8 +107,8 @@ for w_ in WP:
                 for h_ in (.25, .5, .75, 1.0): prism(p0, p1, n, o_-.09, o_-.04, z+h_, z+h_+.05, 4)
         if face and st:
             prism(p0, p1, n, .02, .06, g_-.3, st[0]-1.1, 21)
-            for u_ in np.arange(.6, Lw-.3, 6.4): q = p0+t_*u_; prism(q-t_*.45, q+t_*.45, n, 0, 1.35, g_-.5, st[min(2, len(st)-1)], 22)
-            for u_ in np.arange(3.8, Lw-3, 12.8): q = p0+t_*u_; prism(q-t_*2.75, q+t_*2.75, n, .3, 1.2, g_-.4, st[0]-.3, 23)
+            for u_ in np.arange(.6, Lw-.3, 6.4): q = p0+t_*u_; prism(q-t_*.45, q+t_*.45, n, 0, 1.35, g_-2.2, st[min(2, len(st)-1)], 22)
+            for u_ in np.arange(3.8, Lw-3, 12.8): q = p0+t_*u_; prism(q-t_*2.75, q+t_*2.75, n, .3, 1.2, g_-2, st[0]-.3, 23)
         if lev and zh > bl[i, 3]-1.8: prism(p0, p1, n, 0, 2.0, zh-.35, zh+.02, 22)
     elif s_[0] == 1 and Lw > 4.5:
         for z in fl:
@@ -113,12 +119,12 @@ for w_ in WP:
     elif s_[0] in (7,) and Lw > 2 and near < 260:
         for z in fl[:-1]:
             if zl+1 < z < zh-.5: prism(p0, p1, n, 0, .95, z-.1, z+.28, 9, z-.02)
-        if lev: prism(p0, p1, n, 0, .6, zh-.16, zh+.02, 9)
+        if lev and i not in TRN: prism(p0, p1, n, 0, .6, zh-.16, zh+.02, 9)
     elif s_[0] == 5 and Lw > 3:
         for z in fl: prism(p0, p1, n, 0, 1.1, z-.14, z+.06, 1)
     elif s_[0] == 3 and Lw > 3 and lev: prism(p0, p1, n, 0, 1.3, zh-.3, zh+.05, 13)
-    elif s_[0] == 10 and lev and Lw > 2.5 and near < 220: prism(p0, p1, n, 0, .45, zh-.14, zh+.02, [9, 4, 10][i % 3])
-    elif s_[0] in (0, 6, 8) and lev and Lw > 2 and near < 220: prism(p0, p1, n, 0, .14, zh-.35, zh+.05, 3 if s_[1][0] > .45 else 10)
+    elif s_[0] == 10 and lev and i not in TRN and Lw > 2.5 and near < 220: prism(p0, p1, n, 0, .45, zh-.14, zh+.02, [9, 4, 10][i % 3])
+    elif s_[0] in (0, 6, 8) and lev and i not in TRN and Lw > 2 and near < 220: prism(p0, p1, n, 0, .14, zh-.35, zh+.05, 3 if s_[1][0] > .45 else 10)
     # 商店の日よけ・アーケード
     if shop[i] and face and Lw > 2.2 and s_[0] not in (3, 9, 2, 4, 5):
         zg_ = float(max(ground(mid[:1]+n[:1]*1.5, mid[1:]+n[1:]*1.5)[0], zl)); south = n[1] > -.2 and mid[1] < np.interp(mid[0], [-300, 60], [-190, 60]); 
@@ -218,4 +224,5 @@ if gw_:
     prism(b_+tn*.6, p1, n, .1, .35, zg_-.3, zg_+2.6, 1) if (p1-b_)@tn > 1.5 else None; prism(p0, a_-tn*.6, n, .1, .9, zg_-.3, zg_+.9, 15) if (a_-p0)@tn > 1.5 else None
     sign("|月の宿 紗ら", a_-tn*.27, zg_+1.9, n, .42, 2.0, 8, 1.56)
 exec(open(ROOT/"scripts/street.py", encoding="utf-8").read())
+exec(open(ROOT/'scripts/trim.py', encoding='utf-8').read())
 DT, DU = np.concatenate(DT), np.concatenate(DU); gl_ = abs(DU[:, 0, 0]*32-17.5) < .4; put("detail", DT[~gl_], DU[~gl_]); put("glass", DT[gl_], DU[gl_]); json.dump(SIGN, open(ROOT/"public/signs.json", "w", encoding="utf-8"), ensure_ascii=False); log("signs", len(SIGN), {k_: sum(1 for s_ in style if s_[0] == k_) for k_ in range(11)})
