@@ -201,7 +201,7 @@ for k in OVER:
 _kp = [j for j in range(len(walls)) if int(wuv3[j].flat[0]*2048) not in OVER]; walls, wuv, wuv2, wuv3 = ([a_[j] for j in _kp] for a_ in (walls, wuv, wuv2, wuv3)); _kr = ~np.isin(rid, OVER); roofs, rid, incore = roofs[_kr], rid[_kr], incore[_kr]
 WP = [q for q in WP if q[0] not in OVER]
 exec(open(ROOT/"scripts/sounji.py", encoding="utf-8").read())      # 早雲寺一帯
-_TS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/takumi.py', encoding='utf-8').read().split('#==')[1:]}; exec(_TS['CUT']); _KS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/kagosei.py', encoding='utf-8').read().split('#==')[1:]}; exec(_KS['CUT']); _NS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/tensei.py', encoding='utf-8').read().split('#==')[1:]}; exec(_NS['CUT'])      # 匠海・籠淸
+_TS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/takumi.py', encoding='utf-8').read().split('#==')[1:]}; exec(_TS['CUT']); _KS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/kagosei.py', encoding='utf-8').read().split('#==')[1:]}; exec(_KS['CUT']); _NS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/tensei.py', encoding='utf-8').read().split('#==')[1:]}; exec(_NS['CUT']); _KT = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/taki.py', encoding='utf-8').read().split('#==')[1:]}; exec(_KT['CUT'])      # 匠海・籠淸
 put("wall", np.concatenate(walls), np.concatenate(wuv), np.concatenate(wuv2), np.concatenate(wuv3)); bl = np.array(bl)
 log("buildings", len(foot), "LOD2", nl2, "基部と地形の差 median/5%/95%", np.percentile(bl[:, 2]-bl[:, 5], [50, 5, 95]).round(2))
 FOOT = unary_union(foot+SJ_SOLID); footc = FOOT.intersection(corebox)
