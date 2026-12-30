@@ -168,8 +168,8 @@ def hedge(hi):
 def reed(hi):
     """河原の枯れた葦の株"""
     import random; rnd = random.Random(8); p = Part()
-    for i in range(70 if hi else 22):
-        a, r = rnd.uniform(0, 6.28), rnd.uniform(0, .32); h = rnd.uniform(.9, 1.75); l = rnd.uniform(.05, .5); d = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-d.y, d.x, 0))*(.007 if hi else .016); b = d*r; c = rnd.choice(("#b59d68", "#a58c58", "#c4b07c", "#8d8450", "#7d8246")); pt = lambda t: b+d*(l*t*t)+Vector((0, 0, h*t*(1-.12*t)))
+    for i in range(150 if hi else 36):
+        a, r = rnd.uniform(0, 6.28), rnd.uniform(0, .42); h = rnd.uniform(.8, 1.7); l = rnd.uniform(.05, .5); d = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-d.y, d.x, 0))*(.007 if hi else .016); b = d*r; c = rnd.choice(("#bd8c4e", "#c89a5a", "#a87a44", "#d0ab70", "#9a8a4c")); pt = lambda t: b+d*(l*t*t)+Vector((0, 0, h*t*(1-.12*t)))
         for t0, t1 in ((0, .5), (.5, 1)): p.quad([pt(t0)-s, pt(t0)+s, pt(t1)+s*(1-t1*.6), pt(t1)-s*(1-t1*.6)], c, 0)
         if hi and i % 3 == 0: q = pt(.97); [p.quad([q+Vector((0, 0, k*.05)), q+Vector((0, 0, k*.05+.02))+s*4+d*.03, q+Vector((0, 0, k*.05+.14))+s*2+d*.05, q+Vector((0, 0, k*.05+.1))], "#cdbd94", 0) for k in range(4)]
     return p

@@ -6,17 +6,21 @@ export const CORE = { x0: -852, z0: -348, w: 1440, h: 1152 }; // 地形コア範
 export const U = {
   uTime: { value: 0 }, uNight: { value: 0 }, uLit: { value: .5 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
   uFogC: { value: new THREE.Color() }, uFogS: { value: new THREE.Color() }, uFogD: { value: .0004 },
-  uLight: { value: null }, uNoise: { value: null }, uFac: { value: null }, uFlow: { value: null }, uWays: { value: null }, uText: { value: null }, uGoal: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4() }
+  uLight: { value: null }, uNoise: { value: null }, uFac: { value: null }, uFlow: { value: null }, uWays: { value: null }, uText: { value: null }, uRain: { value: 0 }, uRC: { value: new THREE.Vector4(0, 0, 0, 120) }, uRH: { value: null }, uGoal: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4() }
 };
 const FRAG = /* glsl */`
-uniform float uTime,uNight,uLit,uFogD; uniform vec3 uSun,uFogC,uFogS,uGoal; uniform sampler2D uLight,uNoise,uFlow,uWays,uText; varying vec3 vWP;
+uniform float uTime,uNight,uLit,uFogD; uniform vec3 uSun,uFogC,uFogS,uGoal; uniform float uRain;uniform vec4 uRC;uniform sampler2D uRH;float wet_=0.,pud_=0.;uniform sampler2D uLight,uNoise,uFlow,uWays,uText; varying vec3 vWP;
 float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+vec2 h22(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xx+a.yz)*a.zy);}
 const vec2 CO=vec2(${CORE.x0}.,${CORE.z0}.),CS=vec2(${CORE.w}.,${CORE.h}.);
 vec4 nz(vec2 p){return texture2D(uNoise,p);}
 // 面の向きに合わせて3方向から貼る模様 (斜めの面で筋状に伸びない)
 vec3 tpw(){vec3 n=abs(normalize(cross(dFdx(vWP),dFdy(vWP))+1e-9));${HQ ? 'n=max(n-.22,0.);return n/(n.x+n.y+n.z);' : 'return n.y>.62?vec3(0.,1.,0.):n.x>n.z?vec3(1.,0.,0.):vec3(0.,0.,1.);'}}
+// 雨: 屋根のない所ほど1 / 水面にひろがる波紋の傾き
+float rx1(vec2 p,float y){vec2 q=vec2((p.x-uRC.x)/uRC.w+.5,.5-(p.y-uRC.y)/uRC.w);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 1.;return step(uRC.z-textureLod(uRH,q,0.).r*140.-.4,y);}
+float rx(vec3 w){${HQ ? 'vec2 j=(nz(w.xz*.9).rg-.5)*.9;return (rx1(w.xz+j+vec2(.25,.1),w.y)+rx1(w.xz+j+vec2(-.1,.25),w.y)+rx1(w.xz+j-vec2(.25,.1),w.y)+rx1(w.xz+j-vec2(-.1,.25),w.y))*.25;' : 'return rx1(w.xz+(nz(w.xz*.9).rg-.5)*.7,w.y);'}}
+vec2 rip(vec2 p){vec2 g=vec2(0.);for(int k=0;k<${HQ ? 3 : 2};k++){float K=float(k);vec2 q=p*(2.2+K*1.1)+K*17.3,i=floor(q);float h=h21(i+K*7.),t=uTime*(.9+.5*h)+h*9.,T=fract(t);vec2 d=fract(q)-.5-(h22(i+floor(t)*3.1)-.5)*.35;float r=length(d),R=T*.36;g+=d/(r+.002)*sin((r-R)*60.)*smoothstep(.10,.0,abs(r-R))*(1.-T)*smoothstep(.0,.08,T);}return g*exp(-length(vWP-cameraPosition)*.07);}
 vec4 tz(vec3 p,vec3 w){${HQ ? 'return nz(p.xz)*w.y+nz(p.xy+.37)*w.z+nz(p.zy+.71)*w.x;' : 'return nz(w.y>.5?p.xz:w.x>.5?p.zy+.71:p.xy+.37);'}}
-vec2 h22(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xx+a.yz)*a.zy);}
 // 玉石: x=縁の暗さ y=石ごとの乱数 zw=ふくらみの傾き
 vec4 cobble(vec2 p){vec2 i=floor(p),f=fract(p),bo=vec2(0.);float a=9.,b=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=h22(i+g)*.75+.125,r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h21(i+g+7.);bo=r;}else if(d<b)b=d;}return vec4(smoothstep(.02,.3,sqrt(b)-sqrt(a)),id,bo);}
 float peb(vec2 p,float th){vec2 i=floor(p),f=fract(p)-.5;float h=h21(i),k=fract(h*57.);return step(th,h)*smoothstep(.40,.28,length(f*vec2(1.+k*.8,1.5-k*.5)+(k-.5)*.18));}
@@ -28,21 +32,26 @@ vec3 lampGlow(float h){vec2 q=(vWP.xz-vec2(${CORE.x0}.,${CORE.z0}.))/vec2(${CORE
 `;
 /** MeshStandardMaterial に共通の大気遠近・街灯光と、材質固有コードを差し込む */
 export function patch(mat, key, c = {}) {
+  const wet = !['water', 'pool', 'fall', 'koi2', 'pane', 'bulb'].includes(key), P = { road: .50, road2: .52, lane: .50, walk: .55, paint: .50, terrain_core: .60, terrain_outer: .66 }[key];
+  const W = wet ? { c: `if(uRain>0.){vec3 wn=normalize(cross(dFdx(vWP),dFdy(vWP))+1e-9);float up=abs(wn.y);wet_=uRain*rx(vWP)*mix(.30,1.,smoothstep(.1,.6,up));${P ? `{float a=nz(vWP.xz*.041).r*.72+nz(vWP.xz*.33).g*.28;pud_=wet_*smoothstep(${P.toFixed(3)},${(P + .15).toFixed(3)},a)*smoothstep(.985,.997,up)*mix(1.,.3,smoothstep(10.,55.,length(vWP-cameraPosition)));}` : ''}diffuseColor.rgb*=mix(1.,${P && !key.startsWith('terrain') ? '.50' : '.66'},wet_)*mix(1.,.62,pud_);}`,
+    r: `if(uRain>0.){roughnessFactor=mix(roughnessFactor,min(roughnessFactor,${P && !key.startsWith('terrain') ? '.30' : '.46'}),wet_);roughnessFactor=mix(roughnessFactor,.07,pud_);}`,
+    n: P ? `if(uRain>0.){vec3 wu=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;normal=normalize(mix(normal,wu,pud_*.93+${key.startsWith('terrain') ? '0.' : '.35*(wet_-pud_)'}));if(pud_>.02){vec2 g=rip(vWP.xz)*pud_*.20;normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}}` : '',
+    e: P ? `if(uRain>0.)totalEmissiveRadiance+=lampGlow(0.)*(.05*wet_+.16*pud_)*uRain;` : '' } : { c: '', r: '', n: key === 'water' || key === 'pool' ? 'if(uRain>0.){vec2 g=rip(vWP.xz)*uRain*.22;normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}' : '', e: '' };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;uniform vec4 uNear;uniform float uTime;\n${c.vPars || ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${c.vert || ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvWP=(modelMatrix*q).xyz;}\n${c.vEnd || ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG}${c.pars || ''}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${c.color || ''}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${c.rough || ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${c.color || ''}\n${W.c}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${c.rough || ''}\n${W.r}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${c.metal || ''}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${c.normal || ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${c.normal || ''}\n${W.n}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>').replace('#include <lights_physical_fragment>', `${HQ && c.bump ? `{float bh=dot(diffuseColor.rgb,vec3(.3,.59,.11)),bk=(${c.bump})*exp(-length(vWP-cameraPosition)*.05)*smoothstep(.35,1.8,length(vWP-cameraPosition));vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec2 bg=clamp(vec2(dFdx(bh),dFdy(bh)),-.12,.12)*bk*.05;normal=normalize(abs(dt)*normal-sign(dt)*(bg.x*r1+bg.y*r2));}` : ''}\n#include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined(USE_ENVMAP)&&defined(STANDARD)\n{float l=dot(irradiance,vec3(.3,.59,.11));irradiance=mix(irradiance,mix(vec3(l),irradiance,.4)*vec3(1.04,1.,.93),1.-uNight);}\n#endif`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=${c.spec || '.8'};`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${c.emis || ''}`)
-      .replace('#include <tonemapping_fragment>', `{vec3 d=vWP-cameraPosition;float l=length(d);d/=l;float f=1.-exp(-pow(uFogD*l,1.35));
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${c.emis || ''}\n${W.e}`)
+      .replace('#include <tonemapping_fragment>', `{vec3 d=vWP-cameraPosition;float l=length(d);d/=l;float f=1.-exp(-pow(uFogD*l,1.35));if(uRain>0.){float m=nz(vWP.xz*.0011+vec2(uTime*.0006,vWP.y*.0016)).r;f=max(f,uRain*smoothstep(22.,95.,vWP.y+40.*(m-.5))*smoothstep(160.,520.,l)*smoothstep(.28,.62,m)*.94);}
         float s=pow(clamp(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5))*.5+.5,0.,1.),3.);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uFogC,uFogS,s),f);}\n#include <tonemapping_fragment>`)
       .replace('#include <fog_fragment>', '');
   };

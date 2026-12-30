@@ -19,7 +19,7 @@
 ## 車・橋・川・小物の造形について
 - 車、橋、自販機、室外機、マンホールなどの部品は、Blender の造形機能を Python から呼び出して作っています(`scripts/parts_*.py`)。近くでは細かい形、遠くでは簡略形に切り替わります。
 - あじさい橋(赤い高欄と擬宝珠)、旭橋(1933年、38.5mの鉄筋コンクリートのアーチ)、千歳橋(1930年、25.5m)は公開資料と写真を参考にしました。参考: [旭橋](https://tabi-mag.jp/kn0447) / [千歳橋](https://tabi-mag.jp/kn0448/) / [文化遺産オンライン](https://online.bunka.go.jp/heritages/detail/213617) / [土木学会](https://committees.jsce.or.jp/heritage/node/367)。寸法の細部は目視による近似です。
-- 箱根湯本駅のホーム(波形屋根・アーチ・線路・列車)は、PLATEAU の屋根の折れ目の座標と、OpenStreetMap の線路・ホームの形に沿って `scripts/station.py` と `scripts/parts_station.py` で作っています。外観は Wikimedia Commons の写真(File:Hakone-Yumoto Station square 20110831.jpg、File:Hakone-Yumoto platforms 20160805.jpg ほか)を目視で参考にしました。停車中の列車は小田急70000形を参考にした近似でロゴはなく、もう1本の赤い電車、売店・ベンチ・照明の位置、寸法の細部は推定です。
+- 箱根湯本駅のホーム(波形屋根・アーチ・線路・列車)は、PLATEAU の屋根の折れ目の座標と、OpenStreetMap の線路・ホームの形に沿って `scripts/station.py` と `scripts/parts_station.py` で作っています。外観は Wikimedia Commons の写真(File:Hakone-Yumoto Station square 20110831.jpg、File:Hakone-Yumoto platforms 20160805.jpg ほか)を目視で参考にしました。停車中の列車は小田急60000形を参考にした近似でロゴはなく、もう1本の赤い電車、売店・ベンチ・照明の位置、寸法の細部は推定です。
 - 湯本橋の高欄、滝通りの歩道・柵・街灯・川沿いの木立、箱根路 開雲と月の宿 紗らの外観、国道の路面標示とひさしは、[Mapillary](https://www.mapillary.com/) の街角写真を目視で参考にしました。投稿者: alt9800(2026年4月29日)、yumechan(2026年2月23日)、Neo0717(2024年2月4日)。写真は [CC BY-SA](https://help.mapillary.com/hc/en-us/articles/115001770409-CC-BY-SA-license-for-open-data) で公開されているもので、写真そのものはこのアプリに含めていません。寸法と細かい位置は目分量です。
 - 川沿いの周回コース(駅前 → あじさい橋 → 川岸の小道を川下へ → 石段 → 三枚橋 → 国道1号の川側の歩道 → 駅)は、道・橋・川の位置を OpenStreetMap と国土地理院の空中写真、高さを PLATEAU の地形から取り、`scripts/loop.py` で作っています。三枚橋の高欄と石張りの歩道、国道沿いの柵・街灯・石垣は Mapillary の写真を目視で参考にしました。
   - 推定したもの: 川岸へ下りる坂と石段の正確な位置・段数・幅、小道の舗装、石垣の積み方、川石の1つ1つ、生け垣、駐車場の枠線と車。川岸の道は、実際には増水や工事で通れないことがあります。
@@ -46,6 +46,14 @@
 - **籠淸 みつき店**(湯本702): 位置は OpenStreetMap、外観は Mapillary、1階の揚げかまぼこ売り場と2階「かまぼこ横丁」のようすは記事の写真を目視で参考にしました。推定したもの: 間取りと什器の配置、みやげ物売り場、2階とデッキのつなぎ方。看板はふつうの書体で、ロゴは入れていません。品名と値段は取材記事の時点のものです。
 - 籠淸の参考ページ: [箱根ナビ](https://www.hakonenavi.jp/spot/1282) / [ウォーカープラス](https://www.walkerplus.com/article/1440567/) / [FMヨコハマ](https://www.fmyokohama.jp/parkcity/2024/06/post-139.html) / [たびうらら](https://www.tabiulala.com/odahako/spot304/) / [aumo](https://aumo.jp/articles/21216)
 - 参考にしたページ: [マップル 玉簾の滝](https://www.mapple.net/spot/14017148/) / [箱根ジオパーク](https://www.hakone-geopark.jp/area-guide/hakone3/012tamadarenotaki.html) / [ニッポン旅マガジン](https://tabi-mag.jp/kn0140) / [天成園](https://www.tenseien.co.jp/en/facilities.html) / [Commons 玉簾の滝](https://commons.wikimedia.org/wiki/File:191102_Tamadare-no-taki_Hakone_Japan01s.jpg) / [Commons 飛烟の滝](https://commons.wikimedia.org/wiki/File:191102_Hien-no-taki_Hakone_Japan01s5.jpg) / [Commons 改札口](https://commons.wikimedia.org/wiki/File:Hakone-Yumoto_Gate.JPG) / [箱根ナビ](https://www.hakonenavi.jp/transportation/station/hakone-yumoto) / [Mapillary](https://www.mapillary.com/app/?pKey=294056685582150)。写真そのものは使っていません。
+
+## 駅前の階段・青いロマンスカー・池・雨について
+
+- **駅前の階段と2階デッキ(湯悠デッキ)**: 位置と線形は OpenStreetMap、階段・屋根・木目の塔のようすは Mapillary の街角写真(2026年)を目視で参考にしました。PLATEAU で建物として入っていた階段とエレベーター塔の棟は外し、歩いて上れる立体に置き換えています(`scripts/yudeck.py`)。段数・手すり・エレベーター内部は推定で、エレベーターは動きません。
+- **ロマンスカー**: 利用者提供の写真から小田急60000形(MSE)と判断し、6両で造形しました。ロゴは入れていません。
+- **天成園の池側の室内**: 間取りや家具の公開資料が見つからず、**1階ロビーと2階の食事処は想像です**。鯉・マガモ・アヒルの数と種類も演出です。
+- **商店街と川岸**: 駅前の数棟の外壁・日よけ、川石と芝の色は、利用者提供の写真(3月末)を目視で参考にしました。写真そのものは含めていません。
+- **雨**: 「雨を降らせる」ボタン、または URL の `?rain=1` で降ります。真上から見た高さの地図を作り、屋根の下では降らず、濡れもしないようにしています(`src/rain.js`)。
 
 ## 操作と画質
 

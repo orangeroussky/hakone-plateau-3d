@@ -78,6 +78,7 @@ for i in range(nb):      # 一般の建物は同じ色が並ばないように�
     q_ = lambda k: zlib.crc32(b"%s%d" % (k, i)) % 1000/1000
     t_ = [(1.0, 1.0, .97), (.93, .98, 1.05), (1.06, .98, .90), (.98, 1.0, .98), (1.05, .96, .93), (.90, .93, .96)][int(q_(b"h")*6)]; v_ = .80+.38*q_(b"v"); c_ = np.array(style[i][1])*t_*v_; g_ = c_.mean(); c_ = g_+(c_-g_)*(.45+.8*q_(b"s")); style[i] = (style[i][0], tuple(np.clip(c_, .04, .92).round(3).tolist()), *style[i][2:])
 json.dump([[s_[0], *s_[1], *s_[2], int(shop[i]), int(nF[i])] for i, s_ in enumerate(style)], open(ROOT/"public/facades.json", "w"))
+(ROOT/"shots/blist.json").write_text(json.dumps([[i, *[round(float(q), 1) for q in (*cen[i], bl[i, 3]-bl[i, 5], foot[i].area)], style[i][0], [round(float(q), 2) for q in style[i][1]], str(names.get(i, "")), int(shop[i])] for i in range(len(style)) if R.distance(foot[i]) < 60 or abs(cen[i][0]+20) < 260 and abs(cen[i][1]+20) < 160], ensure_ascii=False), encoding="utf-8") if (ROOT/"shots").exists() else None
 RX_ = unary_union([R, LOOPL]); SIGN = []; hw = 5.0; arc = 0; NRT = unary_union([street, R])
 def yaw(n): return round(float(np.arctan2(n[0], -n[1])), 3)
 def sign(text, p, z, n, w, h, st_, off=.18): SIGN.append([text, *v3(*(np.asarray(p)+np.asarray(n)*off), z), yaw(n), round(w, 2), round(h, 2), st_])
@@ -124,7 +125,12 @@ for w_ in WP:
         for z in fl: prism(p0, p1, n, 0, 1.1, z-.14, z+.06, 1)
     elif s_[0] == 3 and Lw > 3 and lev: prism(p0, p1, n, 0, 1.3, zh-.3, zh+.05, 13)
     elif s_[0] == 10 and lev and i not in TRN and Lw > 2.5 and near < 220: prism(p0, p1, n, 0, .45, zh-.14, zh+.02, [9, 4, 10][i % 3])
-    elif s_[0] in (0, 6, 8) and lev and i not in TRN and Lw > 2 and near < 220: prism(p0, p1, n, 0, .14, zh-.35, zh+.05, 3 if s_[1][0] > .45 else 10)
+    elif s_[0] in (0, 6, 8, 11, 12, 14) and lev and i not in TRN and Lw > 2 and near < 220: prism(p0, p1, n, 0, .14, zh-.35, zh+.05, 3 if s_[1][0] > .45 else 10)
+    if s_[0] == 13 and Lw > 2 and lev: prism(p0, p1, n, 0, .5, zh-1.05, zh+.08, 28, zh-.95)      # 赤い瓦の軒
+    if s_[0] == 12 and lev:      # 屋上の白い格子手すり
+        for h_ in (.35, 1.0): prism(p0, p1, n, -.12, -.06, zh+h_, zh+h_+.06, 3)
+        for u_ in np.arange(0, Lw, .28): prism(p0+(p1-p0)*u_/Lw, p0+(p1-p0)*min(1, (u_+.05)/Lw), n, -.11, -.07, zh, zh+1.0, 3)
+    if s_[0] == 14 and face and Lw > 4: zg_ = float(max(ground(mid[:1]+n[:1]*1.5, mid[1:]+n[1:]*1.5)[0], zl)); prism(p0, p1, n, 0, 2.7, zg_+3.5, zg_+3.56, 7, zg_+2.8); prism(p0, p1, n, 2.68, 2.8, zg_+2.74, zg_+2.86, 3); continue      # 深緑の日よけと白い枠
     # 商店の日よけ・アーケード
     if shop[i] and face and Lw > 2.2 and s_[0] not in (3, 9, 2, 4, 5):
         zg_ = float(max(ground(mid[:1]+n[:1]*1.5, mid[1:]+n[1:]*1.5)[0], zl)); south = n[1] > -.2 and mid[1] < np.interp(mid[0], [-300, 60], [-190, 60]); 
@@ -137,6 +143,9 @@ for w_ in WP:
         else: prism(p0, p1, n, 0, min(1.5, max(.5, dd-4)), zg_+3.05, zg_+3.13, 7 if s_[0] == 6 else [7, 11, 9, 4, 6, 8][zlib.crc32(b"a%d" % i) % 6], zg_+2.6)
 log("arcade", arc, "detail walls", len(DT))
 # ---------- 看板 (店名はOSMに登録された名称) ----------
+for (x_, y_), tx_, st_, w__, h__, dz_, a_, o_ in [((-66, -82), "マイアミ", 14, 3.0, .8, 1.5, .62, .06), ((-84, -65), "|箱根のお月さま。", 4, 1.15, 4.6, 8.6, .12, .2), ((-84, -65), "箱根のお月さま。", 19, 3.0, 1.0, 3.2, .3, .2)]:
+    i = int(np.hypot(cen[:, 0]-x_, cen[:, 1]-y_).argmin())
+    if i in front: q = front[i]; sign(tx_, q[1]+(q[2]-q[1])*a_, B0[i]+FH[i]*(int(nF[i])-1)+.03 if st_ == 14 else q[5]-dz_, q[3], w__, h__, st_, o_)
 done = {KAI}      # 開雲の看板は下で柱の間に縦書きで付ける
 for (x, y), tx, st_, w_, h_, dz in [((-328, -228), "はつ花本店", 10, 5.2, 1.7, 1.5), ((-328, -228), "はつ花本店", 10, 5.2, 1.7, 1.5), ((-153, -112), "横浜銀行", 9, 4, .8, 1.2), ((-218, -168.5), "さがみ信用金庫", 9, 5, .8, 1.0), ((81, -119), "湯本富士屋ホテル", 9, 13, 1.7, 1.4), ((-343, -288), "吉 池", 8, 6, 2, 1.6), ((-836, -485), "天成園", 9, 7, 2, 1.5), ((-548, -431), "山家荘", 11, 6.5, 2.0, 2.2)]:
     i = int(np.hypot(cen[:, 0]-x, cen[:, 1]-y).argmin()); cd = sorted([flat(q) for q in WP if q[0] == i and q[5] > bl[i, 3]-2.5 and q[6] > w_*.8], key=lambda q: -q[6]*(1.6 if q[3]@(np.array([-300., -195.] if tx[0] == "は" else shapely.ops.nearest_points(R, Point(cen[i]))[0].coords[0])-cen[i]) > 0 else .5))

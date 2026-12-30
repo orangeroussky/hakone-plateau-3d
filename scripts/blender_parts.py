@@ -1,8 +1,8 @@
 """Blender(-b)で部品を造形。 -- 名前,名前: その部品だけ作り data/parts/*.npz へ / -- pack: まとめて public/parts.bin と data/parts.blend"""
 import sys, pathlib; ROOT = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT/"scripts"))
-from parts_lib import *; import parts_cars, parts_cars2, parts_bridge, parts_items, parts_station, parts_sounji, parts_hall, parts_falls, parts_garden, parts_takumi, parts_kagosei
+from parts_lib import *; import parts_cars, parts_cars2, parts_bridge, parts_items, parts_station, parts_sounji, parts_hall, parts_falls, parts_garden, parts_takumi, parts_kagosei, parts_yudeck, parts_pond
 A = sys.argv[sys.argv.index("--")+1]; C = ROOT/"data/parts"; C.mkdir(exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
-JOBS = {**{n: (lambda hi, S=S: parts_cars.vehicle(S, hi)) for n, S in parts_cars.CARS.items()}, **parts_cars2.JOBS, **parts_bridge.JOBS, **parts_items.JOBS, **parts_station.JOBS, **parts_sounji.JOBS, **parts_hall.JOBS, **parts_falls.JOBS, **parts_garden.JOBS, **parts_takumi.JOBS, **parts_kagosei.JOBS}
+JOBS = {**{n: (lambda hi, S=S: parts_cars.vehicle(S, hi)) for n, S in parts_cars.CARS.items()}, **parts_cars2.JOBS, **parts_bridge.JOBS, **parts_items.JOBS, **parts_station.JOBS, **parts_sounji.JOBS, **parts_hall.JOBS, **parts_falls.JOBS, **parts_garden.JOBS, **parts_takumi.JOBS, **parts_kagosei.JOBS, **parts_yudeck.JOBS, **parts_pond.JOBS}
 if A != "pack":
     for n in A.split(","):
         for hi in (True, False): p, no, c, e, o = JOBS[n](hi).arrays(n); np.savez(C/f"{n}{'' if hi else '_lo'}.npz", p=p, n=no, c=c, e=e); print("OK", n)

@@ -121,18 +121,71 @@ def car(L, hi, col, roofc, skirt, wins, doors, wz, w=1.36, top=3.62, stripe=None
     if hi: p.box((L*.8, 0, top+.03), (1.2, 1.2, .16), "#5b5f62", 3, .03)
     p.box((L+.0, 0, 2.1), (.3, 1.7, 2.2), "#222325", 0)
     return p
-def gse(hi, head):
-    RED_, RF, SK = "#cb3b26", "#7a2430", "#a4a6a8"; n = (lambda z: float(np.interp(z, [.95, 1.35, 1.75, 2.9, 3.2, 3.62], [.55, .22, .30, 1.15, 1.45, 2.4]))) if head else None
-    p = car(20.2, hi, RED_, RF, SK, [(4.1, 5.0), (7.0, 10.6), (10.75, 14.3), (14.45, 17.4)] if head else [(2.6, 6.2), (6.35, 9.95), (10.1, 13.7), (13.85, 17.4)], [5.6, 18.2] if head else [1.2, 18.2], (1.78, 2.82), nose=n)
+# 青いロマンスカー(小田急60000形を、2026-03-31に駅で撮られた写真に合わせて造形。ロゴは入れない)
+MZ = [.34, .5, .72, .98, 1.24, 1.5, 1.8, 2.1, 2.4, 2.7, 2.95, 3.15, 3.32, 3.47, 3.6, 3.7, 3.76, 3.79]
+mh = lambda z: float(np.interp(z, [.34, .6, .98, 1.4, 1.85, 2.3, 2.7, 2.95, 3.15, 3.32, 3.47, 3.6, 3.7, 3.76, 3.79], [1.27, 1.36, 1.41, 1.43, 1.425, 1.385, 1.30, 1.215, 1.115, .99, .84, .65, .43, .23, .02]))
+mx = lambda z: float(np.interp(z, [.34, .5, .72, .98, 1.24, 1.5, 1.8, 2.1, 2.4, 2.7, 2.95, 3.15, 3.32, 3.47, 3.6, 3.7, 3.76, 3.79], [.34, .16, .04, 0, .03, .13, .32, .60, .97, 1.42, 1.86, 2.28, 2.72, 3.2, 3.75, 4.35, 4.9, 5.4]))
+md = lambda z: float(np.interp(z, [.34, 1.0, 2.0, 3.0, 3.79], [1.5, 1.75, 2.15, 2.5, 2.2]))
+def ms(z, a, o=0):
+    """先頭の曲面。a=0 正面 .. ±π/2 側面"""
+    r = Vector((mx(z)+md(z)*(1-math.cos(a))**1.12, -(mh(z))*math.sin(a), z)); return r+Vector((-math.cos(a), -math.sin(a), .0))*o
+def msy(z, y, o=0): return ms(z, -math.asin(max(-1, min(1, y/mh(z)))), o)
+def mline(p, P, w, col, e=0):
+    """曲面に沿う細い線 P=[(z,a)]"""
+    Q = [ms(z, a, .006) for z, a in P]; U = []
+    for i, q in enumerate(Q): t = (Q[min(i+1, len(Q)-1)]-Q[max(i-1, 0)]).normalized(); z, a = P[i]; n = Vector((-math.cos(a), -math.sin(a), .25)).normalized(); U.append(n.cross(t).normalized()*w/2)
+    for i in range(len(Q)-1): p.quad([Q[i]-U[i], Q[i+1]-U[i+1], Q[i+1]+U[i+1], Q[i]+U[i]], col, e)
+def mse(hi, head):
+    BL, L, GL = "#5b8caa", 20.1, "#141a1f"; p = Part(); st = np.linspace(0, math.pi/2, 13 if hi else 7); A = [*-st[::-1], *st[1:]]
+    if head: P = [[(L-.1, mh(z), z), (L*.55, mh(z), z), (mx(z)+md(z)+.6, mh(z), z)]+[tuple(ms(z, a)) for a in A]+[(mx(z)+md(z)+.6, -mh(z), z), (L*.55, -mh(z), z), (L-.1, -mh(z), z)] for z in MZ]
+    else: ring = [(-mh(z), z) for z in MZ]+[(mh(z), z) for z in MZ[::-1]]; P = [[(x, y, z) for x in (.1, L/2, L-.1)] for y, z in ring]
+    p.grid(P[::-1], BL, 14); p.bm.normal_update()
+    for x, fl in ((L-.1, 1),) if head else ((.1, 0), (L-.1, 1)): q = [(x, -mh(z), z) for z in MZ]+[(x, mh(z), z) for z in MZ[::-1]]; p.quad(q[::-1] if fl else q, "#3b3d3f", 0)
+    FR = lambda c, n: n.x < -.12 and c.x < 5
     if head:
-        F_ = lambda c, nn: nn.x < -.25 and c.x < 3; p.region(rounded([(-1.08, 1.72), (1.08, 1.72), (.98, 2.92), (-.98, 2.92)], .12, 2), (1, 2), F_, "#141b1f", 12, ("#d9dadb", 3), .05, -.01)
-        for s in (1, -1):
-            p.region([(1.15, 1.78), (3.4, 1.78), (3.4, 2.82), (1.95, 2.82)], (0, 2), lambda c, nn, s=s: c.y*s > 0 and abs(nn.y) > .5, "#141b1f", 12, ("#d9dadb", 3), .05, -.01)
-            p.box((1.5, s*.84, 3.17), (.16, .26, .12), "#fff4d8", 8, .02 if hi else 0); p.box((.32, s*.66, 1.2), (.1, .1, .1), "#c21a14", 5)
-        k = 16 if hi else 8; M = Matrix.Translation((3.0, 0, 3.34)); G = []      # 運転台のドーム
-        for a in np.linspace(0, math.pi/2, k//2+1): G.append([M @ Vector(((-1.75 if math.cos(b) > 0 else -1.9)*math.cos(b)*math.cos(a), .98*math.sin(b)*math.cos(a), .72*math.sin(a))) for b in np.linspace(-math.pi/2, math.pi/2, k+1)])
-        p.grid(G, "#1a2126", 4); G = [[M @ Vector((x, .98*math.cos(a)*q, .72*math.sin(a)*q)) for a in np.linspace(0, math.pi, k+1)] for x, q in ((0, 1.0), (1.2, .92), (3.2, .5))]; p.grid(G, RF, 14)
-        p.box((.95, 0, .62), (1.5, 2.2, .6), SK, 3, .12 if hi else 0)
+        PL = lambda pts: pts+[(-y, z) for y, z in pts[::-1]]
+        W = PL([(-.05, 2.10), (-.58, 2.12), (-.86, 2.20), (-1.04, 2.40), (-1.09, 2.66), (-1.02, 2.97), (-.88, 3.29)]); p.region(W, (1, 2), FR, "#0c0e10", 4)
+        pane = [[(-.02, 2.18), (.04, 3.21), (.79, 3.21), (.93, 2.95), (.99, 2.66), (.94, 2.43), (.78, 2.27), (.55, 2.19)], [(-.10, 2.18), (-.04, 3.21), (-.79, 3.21), (-.93, 2.95), (-.99, 2.66), (-.94, 2.43), (-.78, 2.27), (-.55, 2.19)]]; pane[0] = pane[0][::-1]
+        for q in pane: p.region(q, (1, 2), lambda c, n: n.x < -.1 and c.x < 5, "#2b363b", 12, delete=hi)
+        p.region(rounded([(-.53, .72), (.53, .72), (.53, 1.21), (-.53, 1.21)], .13, 2), (1, 2), FR, "#0d0d0e", 0, ("#3d6a86", 14) if hi else None, .02, -.04)
+        for s in (1, -1): p.region(rounded([(s*.80-.07, .70), (s*.80+.07, .70), (s*.80+.07, 1.14), (s*.80-.07, 1.14)], .03, 1), (1, 2), FR, "#101214", 4)
+    #  側面
+    wins = [(6.9, 9.7), (9.86, 12.66), (12.82, 15.62), (15.78, 17.3)] if head else [(2.9, 5.6), (5.75, 8.45), (8.6, 11.3), (11.45, 14.15), (14.3, 17.0)]; doors = [5.0, 18.2] if head else [1.2, 18.0]
+    for s in (1, -1):
+        sd = lambda c, n, s=s: c.y*s > 0 and abs(n.y) > .5; x0 = 6.75 if head else 2.75; x1 = 17.45 if head else 17.15
+        p.region([(x0, 1.93), (x1, 1.93), (x1, 2.80), (x0, 2.80)], (0, 2), sd, "#22333d", 4)
+        for a, b in wins: p.region(rounded([(a, 1.98), (b, 1.98), (b, 2.75), (a, 2.75)], .07, 2 if hi else 1), (0, 2), sd, GL, 12, ("#2c3940", 4) if hi else None, .02, -.008)
+        for a in doors:
+            if hi: p.region([(a, .98), (a+.86, .98), (a+.86, 2.92), (a, 2.92)], (0, 2), sd, BL, 14, ("#29465a", 3), .012, -.015)
+            p.region(rounded([(a+.26, 1.75), (a+.60, 1.75), (a+.60, 2.72), (a+.26, 2.72)], .08, 1), (0, 2), sd, GL, 12)
+        if head: p.region([(2.95, 2.0), (4.35, 2.0), (4.35, 2.70), (3.75, 2.70), (3.25, 2.4)], (0, 2), lambda c, n, s=s: c.y*s > 0 and abs(n.y) > .35, GL, 12, ("#33566d", 14) if hi else None, .03, -.01)
+        for c in (3.9, L-3.6): p.region(rounded([(c-1.55, .2), (c+1.55, .2), (c+1.55, .80), (c-1.55, .80)], .12, 1), (0, 2), sd, "#161617", 0, None, 0, 0, True)
+        y = s*(mh(1.74)+.006); p.quad([(L-.1, y, 1.71), (4.6 if head else .1, y, 1.71), (4.6 if head else .1, y, 1.76), (L-.1, y, 1.76)][::s], "#d9532c", 14)
+        if head: mline(p, [(1.735-.40*(1-t)**1.0, -s*(math.radians(47)+(math.pi/2-math.radians(47))*t)) for t in np.linspace(0, 1, 14)], .045, "#d9532c", 14)
+    p.box(((L+(2.2 if head else 0))/2, 0, .66), (L-(2.5 if head else .3), 1.9, .5), "#1c1c1d", 0)
+    for c in (3.9, L-3.6):
+        p.box((c, 0, .55), (2.9, 1.7, .4), "#242425", 0)
+        for d in (-1.05, 1.05):
+            for y in (-.72, .72): p.cyl((c+d, y-.06, .43), (c+d, y+.06, .43), .43, "#6a6663", 14, 20 if hi else 8)
+        for y in (-1.02, 1.02) if hi else (): p.box((c, y, .52), (2.7, .1, .2), "#3a3a3b", 0, .03); [p.cyl((c+d, y, .5), (c+d, y*1.1, .5), .12, "#55534f", 0, 10) for d in (-1.05, 1.05)]; p.cyl((c, y, .4), (c, y, .78), .13, "#2a2a2b", 0, 10)
+    for x in ((9.5, 13.5) if head else (5.5, 13.5)): p.box((x, 0, 3.84), (2.6, 1.25, .2), "#5889a8", 14, .05 if hi else 0)
+    p.box((L, 0, 2.1), (.28, 1.7, 2.2), "#222325", 0)
+    if not head: return p
+    #  正面の継ぎ目・ワイパー・連結器・灯具
+    zy = lambda P: [(z, -math.asin(y/mh(z))) for y, z in P]; K = "#20313d"
+    mline(p, zy([(.0, 2.12), (-.03, 1.8), (-.06, 1.5), (-.07, 1.38)]), .014, K); mline(p, zy([(.62, 2.14), (.57, 1.9), (.52, 1.66), (.48, 1.56), (.36, 1.46), (.18, 1.40), (-.07, 1.38)]), .014, K); mline(p, [(1.245, a) for a in np.linspace(-1.45, 1.45, 30)], .012, K); mline(p, [(.585, a) for a in np.linspace(-1.45, 1.45, 30)], .012, K)
+    for s in (1, -1):
+        for z, c, e, r in ((1.06, "#7d8687", 4, .045), (.95, "#6d7677", 4, .045), (.79, "#e0182c", 5, .055)): q = msy(z, s*.80, .004); d = Vector((-1, s*.45, 0)).normalized(); p.cyl(q-d*.02, q+d*.018, r, c, e, 14 if hi else 6)
+    cx = .10; p.box((cx+.34, 0, .96), (.9, .34, .30), "#3a3b3d", 0, .03 if hi else 0); p.box((cx+.02, 0, .965), (.10, .30, .32), "#2b2c2e", 0, .02 if hi else 0)
+    if hi:
+        p.cyl((cx-.10, -.02, .97), (cx+.0, -.02, .97), .07, "#8f9292", 14, 14, .10); p.box((cx-.05, .1, .92), (.08, .05, .2), "#6a6c6d", 14, .01)
+        for s in (1, -1): p.box((cx+.25, s*.40, .84), (.4, .17, .09), "#a59a86", 0, .02); p.box((cx+.22, s*.44, 1.08), (.3, .12, .2), "#b4aa95", 0, .02); p.cyl((cx+.05, s*.30, .82), (cx+.3, s*.42, 1.05), .02, "#1a1a1a", 0, 8)
+        a, m, b = msy(2.10, -.62, .03), msy(2.42, -.30, .05), msy(2.72, -.06, .04); p.cyl(a, m, .018, "#0e0f10", 0, 8); p.cyl(m, b, .011, "#0e0f10", 0, 8); p.cyl(msy(2.3, -.12, .035), msy(2.95, .0, .035), .010, "#0e0f10", 0, 6); p.cyl(msy(2.10, -.62, 0), msy(2.10, -.62, .07), .035, "#0e0f10", 0, 12)
+        #  運転席と客室の見える中
+        p.quad([(5.0, -1.2, 1.3), (5.0, 1.2, 1.3), (5.0, .98, 3.2), (5.0, -.98, 3.2)], "#c79a58", 31); p.box((3.6, 0, 1.98), (3.0, 2.0, .06), "#2e2f31", 0); p.box((4.2, 0, 3.12), (1.5, 1.3, .04), "#d8cdb6", 31); p.box((2.05, -.38, 2.12), (.7, .95, .26), "#c08a35", 0, .05); p.box((2.0, -.38, 2.0), (.8, 1.05, .16), "#25272a", 0, .03)
+        for y in (-.42, .5): p.box((3.35, y, 2.35), (.16, .46, .75), "#b5542b", 0, .06); p.box((3.1, y, 2.12), (.5, .46, .14), "#b5542b", 0, .05)
+        for y in (-.75, 0, .75): p.box((4.95, y, 2.55), (.03, .5, .8), "#3e5661", 4)
+        p.box((4.93, 0, 2.95), (.03, 1.9, .14), "#f6d9a0", 31); [p.box((1.42, -.50+.15*i, 2.33), (.02, .10, .09), "#ff2a22", 23) for i in (-1, 0)]; p.box((1.42, -.57, 2.265), (.02, .3, .025), "#37e06a", 23)
     return p
 def local(hi, head):
     n = (lambda z: float(np.interp(z, [.95, 2.0, 3.62], [.16, .18, .42]))) if head else None; w = [(a+1.5, a+3.5) for a in (1.2, 6.1, 11.0)]+[(17.6, 18.9)]
@@ -141,12 +194,22 @@ def local(hi, head):
     return p
 def trains(hi):
     p = Part()
-    for keys, make, L, n, s0 in ((("235600773",), gse, 20.2, 7, 1.8), (("235600772",), local, 19.8, 4, None)):
+    for keys, make, L, n, s0 in ((("235600773",), mse, 20.1, 6, 9.0), (("235600772",), local, 19.8, 4, None)):
         l = np.array(S["tracks"][keys[0]])-O; l = l if l[0, 0] < l[-1, 0] else l[::-1]; s = np.r_[0, np.cumsum(np.hypot(*np.diff(l, axis=0).T))]; at = lambda u: np.array([np.interp(u, s, l[:, j]) for j in (0, 1)]); s0 = s0 if s0 is not None else 2.; H_, M_ = make(hi, True), make(hi, False)
         for i in range(n):
             a, b = s0+i*L+3.4, s0+(i+1)*L-3.4
             if b+3.4 > s[-1]: print("track end", keys, i); break
             P, Q = at(a), at(b); zp, zq = zt(P[0])+.24, zt(Q[0])+.24; X = (vec(Q, zq)-vec(P, zp)).normalized(); Y = Vector((0, 0, 1)).cross(X).normalized(); Z = X.cross(Y); c = (vec(P, zp)+vec(Q, zq))/2; R = Matrix((X, Y, Z)).transposed().to_4x4()
             tail = i == n-1; o = Matrix.Translation(c) @ R; o = o @ Matrix.Rotation(math.pi, 4, "Z") if tail else o; p.merge(H_ if i == 0 or tail else M_, o @ Matrix.Translation((-L/2, 0, 0)))
+    # 線路の端のわき: 銀色の手すり・標識・継電器箱・天井の灯りの列 (写真のとおり)
+    l = np.array(S["tracks"]["235600773"])-O; l = l if l[0, 0] < l[-1, 0] else l[::-1]; s = np.r_[0, np.cumsum(np.hypot(*np.diff(l, axis=0).T))]; at = lambda u: np.array([np.interp(u, s, l[:, j]) for j in (0, 1)])
+    def off(u, o): q = at(u); d = at(u+.5)-at(max(u-.5, 0)); d /= np.hypot(*d); return q+np.array([-d[1], d[0]])*o
+    U = np.arange(.6, 11.6, 1.0); SV = "#a3a7a6"; o = 1.78; zp = lambda u: zt(at(u)[0])+1.02
+    for a, b in zip(U, U[1:]):
+        for h, r in ((1.12, .032), (.98, .02), (.12, .02)): p.cyl(vec(off(a, o), zp(a)+h), vec(off(b, o), zp(b)+h), r, SV, 14, 10 if hi else 5)
+        p.cyl(vec(off(a, o), zp(a)-.02), vec(off(a, o), zp(a)+1.1), .028, SV, 14, 10 if hi else 5)
+        for k in range(1, 8 if hi else 3): u = a+k/(8 if hi else 3); p.cyl(vec(off(u, o), zp(u)+.12), vec(off(u, o), zp(u)+.98), .009, SV, 14, 5)
+    for u, k in ((14.0, 1.88), (15.2, 1.95)): q = off(u, -k); z = zt(q[0]); p.cyl(vec(q, z), vec(q, z+2.5), .035, "#b9bcbb", 14, 8); p.box(vec(q, z+2.55), (.02, .22, .22), "#2a2b2c", 3, 0, 1, Matrix.Rotation(math.pi/4, 4, "X"))
+    for a, b in zip(np.arange(1, 78, 1.5), np.arange(2.5, 80, 1.5)): beam(p, vec(off(a, 2.7), zp(a)+3.25), vec(off(b, 2.7), zp(b)+3.25), .07, .05, "#fbfdff", 23); hi and beam(p, vec(off(a, 2.7), zp(a)+3.31), vec(off(b, 2.7), zp(b)+3.31), .12, .06, "#d8d6cc", 0); hi and p.cyl(vec(off(a, 2.7), zp(a)+3.3), vec(off(a, 2.7), zp(a)+4.0), .012, "#8d8f8e", 0, 5)
     return p
 JOBS = {"st0": roof, "stp": base, "stt": trains}

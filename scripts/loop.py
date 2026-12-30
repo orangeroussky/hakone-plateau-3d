@@ -103,7 +103,7 @@ def bank(q, z, skip=lambda p: False):
                 if rs_.random() < .62: p = q[i]+n[i]*(top[i]+(bot[i]-top[i])*(k+rs_.uniform(-.07, .07)))+t[i]*rs_.uniform(-.5, .5); BROCK.append([*v3(p[0], p[1], zg[i]+(zb[i]-zg[i])*k**1.15+rs_.uniform(-.06, .08)), round(float(rs_.uniform(.34, .78)), 2)])
             for o in (1.35, 1.85, 2.5):
                 if o < top[i]+.4 and rs_.random() < .34: p = q[i]+n[i]*(o+rs_.uniform(-.25, .25))+t[i]*rs_.uniform(-.5, .5); BGRASS.append([*v3(*p, float(ground(*p)[0])), round(float(rs_.uniform(.35, .75)), 2)])
-            if rs_.random() < .07: p = q[i]+n[i]*(top[i]+rs_.uniform(0, 1.8)); REED.append([*v3(*p, float(ground(*p)[0])-.05), round(float(rs_.uniform(0, 6.2)), 2)])
+            if rs_.random() < .12: p = q[i]+n[i]*(top[i]+rs_.uniform(0, 1.8)); REED.append([*v3(*p, float(ground(*p)[0])-.05), round(float(rs_.uniform(0, 6.2)), 2)])
         for i in range(a, b):
             if rs_.random() < .5: o = -rs_.uniform(1.0, 2.6); p = q[i]+n[i]*o; BGRASS.append([*v3(*p, float(ground(*p)[0])), round(float(rs_.uniform(.35, .8)), 2)])
 BROCK, BGRASS, REED = [], [], []
@@ -195,6 +195,6 @@ for x0, y0, x1, y1, n_c in LOTROW:      # 枠線と車
     for k in range(nb_):
         q = a_+u_*k*pt_+m_*rs_.normal(0, .12)
         if rs_.random() < .84 and FOOT.distance(Point(q)) > 2.2: prop("car", q, sz_(q)+.045, along(m_)+(np.pi if rs_.random() < .5 else 0)+rs_.normal(0, .015), int(rs_.choice([4, 1, 2, 2, 6, 4, 1])), int(rs_.choice([0, 0, 0, 1, 1, 2, 3, 4, 5, 6])))
-exec(_HS['MESH']); exec(_TS['MESH']); exec(_KS['MESH'])
+exec(_HS['MESH']); exec(_TS['MESH']); exec(_KS['MESH']); exec(_YS['MESH']); exec(_NS['MESH'])
 _ns = dict(globals()); exec(_RS['MESH'], _ns); HEDGE = _ns['HEDGE']; exec(_FS['MESH']); FH_ = HEDGE[:]      # 変数名がぶつからないよう別の名前空間で実行
 _f = lambda a: np.asarray(a, np.float32); put("lane", _f(LA), _f(LU), _f(LK)); put("mason", _f(MA), _f(MU), _f(MK)); put("collider", _f(CO_))

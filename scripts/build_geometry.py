@@ -109,7 +109,7 @@ def lift(Z):
     return Z
 CZ = np.where(shapely.contains_xy(ROAD.buffer(.8), CX, CY)&~shapely.contains_xy(WATER, CX, CY), lift(CZ), CZ)
 _LS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/loop.py', encoding='utf-8').read().split('#==')[1:]}; exec(_LS['TERRAIN'])
-_FS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/falls.py', encoding='utf-8').read().split('#==')[1:]}; _GS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/garden.py', encoding='utf-8').read().split('#==')[1:]}; exec(_FS['TERRAIN'])      # 玉簾の滝
+_FS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/falls.py', encoding='utf-8').read().split('#==')[1:]}; _GS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/garden.py', encoding='utf-8').read().split('#==')[1:]}; exec(_FS['TERRAIN']); CZ = np.where(shapely.contains_xy(Polygon([(-75.5, -56), (-71, -60), (-60.5, -49), (-65, -44)]).buffer(1), CX, CY), np.minimum(CZ, .88), CZ)      # 玉簾の滝
 # 外縁を粗い格子へ線形補間し継ぎ目を消す
 k = OSTEP//CSTEP; ocore = LinearNDInterpolator
 def snap(edge):
@@ -195,13 +195,13 @@ incore = shapely.contains_xy(corebox, roofs[..., 0].mean(1), roofs[..., 1].mean(
 exec(open(ROOT/"scripts/station.py", encoding="utf-8").read().split("#==PART2")[1])      # 波形屋根の棟を元データから外し、立体の部品に置き換える
 
 # 車道の真上に単独で建つ「建物」(元データの誤りとみられる)は除く
-OVER = [k for k, f in enumerate(foot) if 25 < f.area < 160 and f.intersection(ROAD).area > .92*f.area and bl[k][3]-bl[k][5] > 9]
+OVER = [k for k, f in enumerate(foot) if 25 < f.area < 160 and f.intersection(ROAD).area > .92*f.area and bl[k][3]-bl[k][5] > 9]+[k for k, f in enumerate(foot) if f.contains(Point(-70.6, -54.2)) or f.contains(Point(-66.5, -49.1))]      # +駅前の階段・エレベーター塔(建物ではなく yudeck.py で造形)
 for k in OVER:
     log("removed (on road)", k, foot[k].centroid.coords[0], round(foot[k].area)); foot[k] = foot[k].centroid.buffer(.01); bl[k] = (*bl[k][:4], .01, bl[k][5])
 _kp = [j for j in range(len(walls)) if int(wuv3[j].flat[0]*2048) not in OVER]; walls, wuv, wuv2, wuv3 = ([a_[j] for j in _kp] for a_ in (walls, wuv, wuv2, wuv3)); _kr = ~np.isin(rid, OVER); roofs, rid, incore = roofs[_kr], rid[_kr], incore[_kr]
 WP = [q for q in WP if q[0] not in OVER]
 exec(open(ROOT/"scripts/sounji.py", encoding="utf-8").read())      # 早雲寺一帯
-_TS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/takumi.py', encoding='utf-8').read().split('#==')[1:]}; exec(_TS['CUT']); _KS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/kagosei.py', encoding='utf-8').read().split('#==')[1:]}; exec(_KS['CUT'])      # 匠海・籠淸
+_TS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/takumi.py', encoding='utf-8').read().split('#==')[1:]}; exec(_TS['CUT']); _KS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/kagosei.py', encoding='utf-8').read().split('#==')[1:]}; exec(_KS['CUT']); _NS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/tensei.py', encoding='utf-8').read().split('#==')[1:]}; exec(_NS['CUT'])      # 匠海・籠淸
 put("wall", np.concatenate(walls), np.concatenate(wuv), np.concatenate(wuv2), np.concatenate(wuv3)); bl = np.array(bl)
 log("buildings", len(foot), "LOD2", nl2, "基部と地形の差 median/5%/95%", np.percentile(bl[:, 2]-bl[:, 5], [50, 5, 95]).round(2))
 FOOT = unary_union(foot+SJ_SOLID); footc = FOOT.intersection(corebox)
@@ -216,7 +216,7 @@ for i, t, g, n in br:      # 駅前の歩道橋群 (川を渡らない歩行者�
 chains = {}
 for i, t, g, n in br:
     kind = t.get("highway") or "rail"; chains.setdefault((kind, "" if kind != "steps" else i), []).append(LineString(g))
-deck, side, DECKS = [], [], []; DT, DU = [], []; rside = []
+deck, side, DECKS = [], [], []; DT, DU = [], []; rside = []; YDL, YST = [], []; _YS = {q.split('\n', 1)[0]: q.split('\n', 1)[1] for q in open(ROOT/'scripts/yudeck.py', encoding='utf-8').read().split('#==')[1:]}
 exec(open(ROOT/'scripts/details.py', encoding='utf-8').read().split('#==PART2')[0])
 for (kind, _), ls in chains.items():
     ml = linemerge(ls) if len(ls) > 1 else ls[0]
@@ -236,7 +236,7 @@ for (kind, _), ls in chains.items():
         a, b = c+nn*hw, c-nn*hw; v = lambda q, dz: np.column_stack([q, z+dz]); made = LineString(c).length > 20 and kind not in ('steps', 'rail')
         def strip(p, q, o): 
             for i in range(n-1): o += [[p[i], q[i], q[i+1]], [p[i], q[i+1], p[i+1]]]
-        if kind != "rail" and max(np.array(ze)-ground(np.array(ends)[:, 0], np.array(ends)[:, 1])) > 4: covered(c, a, b, z, n, kind); DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind)); continue
+        if kind != "rail" and max(np.array(ze)-ground(np.array(ends)[:, 0], np.array(ends)[:, 1])) > 4: (YST if kind == 'steps' and l.distance(Point(8, 15)) < 25 else YDL if kind != 'steps' else []).append(l); DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind)); continue
         keep_side, side = side, ([] if red else side)
         th = .35 if kind in ("footway", "steps", "path", "pedestrian") else .9
         strip(v(a, .07), v(b, .07), deck)
@@ -251,6 +251,7 @@ for (kind, _), ls in chains.items():
         if red: side = keep_side; log('ajisai bridge', c.mean(0).round())
         if False: DT.append(np.array(side)); DU.append(np.full((len(side), 3, 2), [(8+.5)/32, 0])); side = keep_side; log('red bridge', c.mean(0).round())
         DECKS.append((l, l.buffer(hw, cap_style="flat"), ze, L, kind))
+exec(_YS['DECK'])      # 駅前の歩道橋と階段
 put("bridge_deck", deck); put("bridge_side", side); log("bridges", len(DECKS))
 BRN_ = dict(bra=(140.86, 17.57), brb=(-307.3, -195.33), brc=(-299.01, -304.61), brd=(-797.03, -22.35), bre=(-701.89, -22.19), brf=(-603.29, -36.86), brg=(-385.73, -114.53), brh=(-370.15, -127.07), bri=(-796.8, -728.11), brj=(-655.4, -677.02), brk=(-305.32, -197.63), brl=(50.4, -27.13), brm=(-749.64, -450.06), brn=(-797.2, -712.9), bro=(451.5, 47), brp=(447.5, 50))      # 造形する橋の中央の位置
 def bridge_ids():
@@ -296,7 +297,7 @@ def drape(geom, zgrid, off):
 dk = unary_union([d[1] for d in DECKS if d[4] not in ("steps",) and max(d[2]) < 1e9]); over = WATER.buffer(4)
 _und = []      # 橋の下の河川敷へ落ち込む路面は取り除く
 for l, pg, ze, L, kind in DECKS:
-    if kind in ("steps", "rail") or L < 15: continue
+    if kind in ("steps", "rail") or L < 15 or not l.buffer(6).intersects(WATER): continue      # 道路をまたぐ歩道橋の下は路面を残す
     s_ = np.arange(0, L, 1.); q_ = np.array([l.interpolate(v).coords[0] for v in s_]); lo_ = np.interp(s_, [0, L], ze)-RegularGridInterpolator((cy, cx), CZ0, bounds_error=False, fill_value=None)(q_[:, ::-1]) > 1.1
     if lo_.any() and np.ptp(s_[lo_]) > 3: _und.append(shapely.ops.substring(l, s_[lo_].min(), s_[lo_].max()).buffer(pg.area/L/2+(8 if pg.area/L > 6.5 else 2.5), cap_style="flat"))
 ROADG = ROAD.difference(unary_union(_und)).difference(dk.intersection(over)).difference(WATER).difference(unary_union([d[1] for d in DECKS if d[4] == "rail"]))

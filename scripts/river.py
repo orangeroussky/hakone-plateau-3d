@@ -50,6 +50,15 @@ for ring in [r for p in (WATER.geoms if hasattr(WATER, "geoms") else [WATER]) fo
     for s in np.arange(0, ring.length, 1.15):
         q = np.array(ring.interpolate(s+rv.uniform(0, .8)).coords[0])+rv.normal(0, .55, 2)
         if RL.distance(Point(q)) < 260 or LOOP.distance(Point(q)) < 70 or AJ.distance(Point(q)) < 200: rocks2.append((q, rv.uniform(.22, .55)*(1.5 if rv.random() < .08 else 1), None))
+_lw = unary_union([LineString(RP), LOOP, SPATH]) if 'SPATH' in globals() else LOOP; _nb = set()
+for ring in [r for p in (WATER.geoms if hasattr(WATER, "geoms") else [WATER]) for r in [p.exterior, *p.interiors]]:   # 岸に積まれた黒紫の川石(利用者提供の写真で確認)。橋のたもと一帯だけ立体で並べる
+    for k_, o_ in enumerate((.7, 1.5, 2.3, 3.1, 3.9)):
+        for s in np.arange(.4*(k_ % 2), ring.length, .95):
+            c_ = np.array(ring.interpolate(s).coords[0])
+            if AJ.distance(Point(c_)) > 125: continue
+            t_ = np.array(ring.interpolate(min(s+.6, ring.length)).coords[0])-np.array(ring.interpolate(max(s-.6, 0)).coords[0]); n_ = np.array([-t_[1], t_[0]])/(np.hypot(*t_)+1e-9); q = c_+n_*o_
+            if WATER.contains(Point(c_+n_*.3)): q = c_-n_*o_
+            if not WATER.contains(Point(q)) and _lw.distance(Point(q)) > 1.9 and not DK5.contains(Point(q)): rocks2.append((q+rv.normal(0, .10, 2), rv.uniform(.46, .74), None))
 Q = np.array([r[0] for r in rocks2]); ZG, ZW = ground(Q[:, 0], Q[:, 1]), wz_(Q); inW = shapely.contains_xy(WATER, *Q.T); far_road = ~shapely.contains_xy(ROAD.buffer(.5), *Q.T)
 PR["rock"] = [r for r in PR["rock"] if rv.random() < .5]+[[round(float(q[0]), 2), round(float((zw if iw or dz is not None else zg)+(dz or 0)), 2), round(float(-q[1]), 2), round(float(sz), 2)] for (q, sz, dz), zg, zw, iw, ok in zip(rocks2, ZG, ZW, inW, far_road) if ok]
 # 流れの地図: RG=向き(長さで白波の強さ) B=岸からの符号付き距離(4段階/m)
