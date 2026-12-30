@@ -120,7 +120,7 @@ for w_ in WP:
     nf_ = int(nF[i]); side_ = not isf
     if style[i][0] in (0, 6, 8, 10, 7) and Lw > 2.4:
         for f_ in range(nf_):
-            if rs_.random() < (.3 if side_ else .1) and dr < 55 and not (f_ == 0 and shop[i] and not side_):
+            if rs_.random() < (.3 if side_ else .1) and dr < 55 and not (f_ == 0 and SHOPW(i, p0, p1, n_)):
                 q = p0+t_*(rs_.uniform(.8, max(.9, Lw-.8))); z_ = max(B0[i]+f_*FH[i]+.12, zg_+.05) if f_ else zg_+.05
                 if z_+.8 < zh: prop("ac", q+n_*.22, z_, face_(n_)); nac += 1
     if style[i][0] in (0, 8) and nf_ >= 3 and Lw > 5 and h_ % 3 == 0:        # 実物に多いバルコニーと鉄柵
@@ -224,4 +224,4 @@ PR["bridge"] = {}
 for k_, i_ in bridge_ids().items():
     l_, _p, z_, L_, _k = DECKS[i_]; a_, b_ = np.array(l_.coords[0]), np.array(l_.coords[-1]); m_ = (a_+b_)/2; PR["bridge"][k_] = [round(float(q), 3) for q in (a_[0], z_[0]-Oz if False else z_[0], -a_[1], np.arctan2(*(b_-a_)[::-1]), m_[0], -m_[1])]
 for k_, v_ in STATION.items(): PR["bridge"][k_] = v_
-exec(open(ROOT/'scripts/ways.py', encoding='utf-8').read()); json.dump(PR, open(ROOT/"public/props.json", "w")); log("props", {k: len(v) for k, v in PR.items()}, "shrubs", len(extra))
+exec(open(ROOT/'scripts/backs.py', encoding='utf-8').read()); exec(open(ROOT/'scripts/ways.py', encoding='utf-8').read()); json.dump(PR, open(ROOT/"public/props.json", "w")); log("props", {k: len(v) for k, v in PR.items()}, "shrubs", len(extra))

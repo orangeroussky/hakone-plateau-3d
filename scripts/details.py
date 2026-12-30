@@ -77,7 +77,7 @@ for i in range(nb):      # 一般の建物は同じ色が並ばないように�
     if i in _named or style[i][0] not in (0, 1, 7, 10): continue
     q_ = lambda k: zlib.crc32(b"%s%d" % (k, i)) % 1000/1000
     t_ = [(1.0, 1.0, .97), (.93, .98, 1.05), (1.06, .98, .90), (.98, 1.0, .98), (1.05, .96, .93), (.90, .93, .96)][int(q_(b"h")*6)]; v_ = .80+.38*q_(b"v"); c_ = np.array(style[i][1])*t_*v_; g_ = c_.mean(); c_ = g_+(c_-g_)*(.45+.8*q_(b"s")); style[i] = (style[i][0], tuple(np.clip(c_, .04, .92).round(3).tolist()), *style[i][2:])
-json.dump([[s_[0], *s_[1], *s_[2], int(shop[i]), int(nF[i])] for i, s_ in enumerate(style)], open(ROOT/"public/facades.json", "w"))
+json.dump([[s_[0], *s_[1], *s_[2], int(shop[i]), int(nF[i]), *ROOFC[i]] for i, s_ in enumerate(style)], open(ROOT/"public/facades.json", "w"))
 (ROOT/"shots/blist.json").write_text(json.dumps([[i, *[round(float(q), 1) for q in (*cen[i], bl[i, 3]-bl[i, 5], foot[i].area)], style[i][0], [round(float(q), 2) for q in style[i][1]], str(names.get(i, "")), int(shop[i])] for i in range(len(style)) if R.distance(foot[i]) < 60 or abs(cen[i][0]+20) < 260 and abs(cen[i][1]+20) < 160], ensure_ascii=False), encoding="utf-8") if (ROOT/"shots").exists() else None
 RX_ = unary_union([R, LOOPL]); SIGN = []; hw = 5.0; arc = 0; NRT = unary_union([street, R])
 def yaw(n): return round(float(np.arctan2(n[0], -n[1])), 3)
@@ -142,6 +142,12 @@ for w_ in WP:
             for t_ in np.arange(.4, Lw, 4.5): pp = p0+(p1-p0)*t_/Lw+n*(o1-.15); post(pp[0], pp[1], zg_-.4, zg_+3.36, .12 if old_ else .1, 3 if old_ else 4)
         else: prism(p0, p1, n, 0, min(1.5, max(.5, dd-4)), zg_+3.05, zg_+3.13, 7 if s_[0] == 6 else 13 if s_[0] in (11, 14) else [7, 11, 9, 4, 6, 8][zlib.crc32(b"a%d" % i) % 6], zg_+2.6)
 log("arcade", arc, "detail walls", len(DT))
+_sw = {}
+def SHOPW(i, p0, p1, n):      # 店の建物で、通りか散策路に向いた壁だけを店先にする
+    k = (i, *np.round(np.r_[p0, p1], 2))
+    if k not in _sw:
+        m = (np.asarray(p0)+p1)/2; q = np.array(shapely.ops.nearest_points(NRT, Point(m))[0].coords[0])-m; d = np.hypot(*q); f = front.get(i); _sw[k] = bool(shop[i] and (d < 22 and q@np.asarray(n)/max(d, .1) > .55 or f is not None and np.hypot(*((np.asarray(f[1])+f[2])/2-m)) < .2))
+    return _sw[k]
 # ---------- 看板 (店名はOSMに登録された名称) ----------
 for (x_, y_), tx_, st_, w__, h__, dz_, a_, o_ in [((-66, -82), "マイアミ", 14, 3.0, .8, 1.5, .62, .06), ((-84, -65), "|箱根のお月さま。", 4, 1.0, 3.6, 7.6, .93, .2), ((-84, -65), "箱根の／お月さま。", 21, 2.1, 2.9, 3.0, .86, .25)]:
     i = int(np.hypot(cen[:, 0]-x_, cen[:, 1]-y_).argmin())

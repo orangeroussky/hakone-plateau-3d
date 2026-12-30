@@ -351,7 +351,7 @@ for nm, b in (("core", CORE), ("outer", OUTER)):      # 屋根: 1棟ごとの平
         for f_ in shapely.get_parts(F_): f_.geom_type == "Polygon" and D_.polygon([((x-b[0])/(b[2]-b[0])*w, (b[3]-y)/(b[3]-b[1])*h) for x, y in f_.exterior.coords], fill=i_+1)
     L_ = np.asarray(I_); ix_ = distance_transform_edt(L_ == 0, return_distances=False, return_indices=True); L_ = L_[tuple(ix_)]; c_ = np.vstack([[.3, .3, .3], gw]); y_ = c_.mean(1, keepdims=True); c_ = np.clip(y_, .16, .60)+(c_-y_)*np.where(c_.max(1, keepdims=True)-c_.min(1, keepdims=True) > .09, 1.15, .6); Image.fromarray((np.clip(c_, 0, 1)[L_]*255).astype(np.uint8)).save(DATA/f"roof_{nm}.png")
 veg = (gw[:, 1] > gw[:, 0]*1.05)&(gw[:, 1] > gw[:, 2]*1.08)&(gw.mean(1) < .34) | (gw.mean(1) < .12); pl = veg[rid]; log("plain roofs", int(veg.sum()), "/", len(veg))
-_fj = json.load(open(ROOT/"public/facades.json")); json.dump([[*q_, *([.30, .31, .33] if veg[k_] else np.clip(gw[k_], 0, 1).round(3).tolist())] for k_, q_ in enumerate(_fj)], open(ROOT/"public/facades.json", "w"))      # 軒・棟瓦に使う屋根の平均色
+ROOFC = [[.30, .31, .33] if veg[k_] else np.clip(gw[k_], 0, 1).round(3).tolist() for k_ in range(len(foot))]      # 軒・棟瓦に使う屋根の平均色(details.py で facades.json へ書く)
 put("roof_core", roofs[incore&~pl], uvof(roofs[incore&~pl], CORE)); put("roof_outer", roofs[~incore&~pl], uvof(roofs[~incore&~pl], OUTER)); put("roof_plain", roofs[pl])
 
 # ---------- 樹木 ----------

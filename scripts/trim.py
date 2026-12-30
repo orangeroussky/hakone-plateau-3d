@@ -72,7 +72,7 @@ for i in sorted(TRN):
         if min(e0, e1)-max(ga, gb) < 1.6: continue
         for p, s_ in ((p0, 1), (p1, -1)):      # 出隅か: 隣の壁の法線が進行方向の外を向く
             c_ = [w for w in WL if w is not w_ and min(np.hypot(*(w[1]-p)), np.hypot(*(w[2]-p))) < .12]; cx_.append(any(w[3]@(-t_*s_) > .5 for w in c_))
-        if not shop[i]: e_ = .05; bar(p0-t_*e_*cx_[0], p1+t_*e_*cx_[1], n, 0, e_, (ga-.5, ga+(.42 if S_ in (7, 10) else .22)), (gb-.5, gb+(.42 if S_ in (7, 10) else .22)), 10, i); _cnt["base"] += 1
+        if not SHOPW(i, p0, p1, n): e_ = .05; bar(p0-t_*e_*cx_[0], p1+t_*e_*cx_[1], n, 0, e_, (ga-.5, ga+(.42 if S_ in (7, 10) else .22)), (gb-.5, gb+(.42 if S_ in (7, 10) else .22)), 10, i); _cnt["base"] += 1
         if S_ in (0, 1, 5, 6, 8, 10):
             w0 = .1 if S_ in (6, 10) else .22 if h_ < .5 else .0
             for k_, (p, s_, ez, g0) in enumerate(((p0, 1, e0, ga), (p1, -1, e1, gb))):

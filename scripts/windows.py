@@ -11,7 +11,7 @@ for q_ in WP:
     zg_ = float(ground(*(mid+n_*.4)[:, None])[0]); hid = [unary_union([foot[j] for j in FT.query(LineString([p0, p1]).buffer(1.5)) if j != i])][0]
     for fy in range(nF_):
         for fx in range(nc):
-            gf = fy == 0; sh_ = gf and bool(shop[i]); r1 = h21_(fx+np.floor(h*971), fy+np.floor(h*971)); ex, kind, col = True, 0, acc
+            gf = fy == 0; sh_ = gf and SHOPW(i, p0, p1, n_); r1 = h21_(fx+np.floor(h*971), fy+np.floor(h*971)); ex, kind, col = True, 0, acc
             if sh_: rc, kind, col = (.03, .02, .97, .8), 5 if S_ == 7 else 1, acc if S_ == 7 else [.1, .09, .08]
             elif S_ == 0: k = fr1(h*7.1); rc = (.06, .36, .94, .76) if k < .35 else (.2, .34, .8, .78) if k < .7 else (.3, .28, .7, .8); ex = r1 >= .1; kind = 3 if k < .35 else 0
             elif S_ == 1: rc = (.05, .03, .95, .74); kind = 4
@@ -32,7 +32,7 @@ for q_ in WP:
         for e_, z1 in ((p0+t_*.13, q_[7]), (p1-t_*.13, q_[8])):     # 雨樋
             b_ = max(zl, float(ground(*(e_+n_*.2)[:, None])[0]))
             if z1-b_ > 2.4 and not hid.contains(Point(e_+n_*.15)) and rw.random() < .62: PR.setdefault("pipev", []).append([*v3(*(e_+n_*.07), b_), round(float(z1-b_-.1), 2), int(rw.integers(0, 3))])
-        if Lw > 4 and rw.random() < .5 and not shop[i]: qq = p0+t_*rw.uniform(.8, Lw-.8); Point(qq+n_*.3).within(hid) or prop("meter", qq+n_*.02, float(ground(*(qq+n_*.3)[:, None])[0])+rw.uniform(.9, 1.3), yw)
+        if Lw > 4 and rw.random() < .5 and not SHOPW(i, p0, p1, n_): qq = p0+t_*rw.uniform(.8, Lw-.8); Point(qq+n_*.3).within(hid) or prop("meter", qq+n_*.02, float(ground(*(qq+n_*.3)[:, None])[0])+rw.uniform(.9, 1.3), yw)
 np.asarray(WIN, np.float32).tofile(ROOT/"public/windows.bin"); log("windows", len(WIN), "pipes", len(PR.get("pipev", [])), "vents", len(PR.get("vent", [])))
 for i in range(nb):       # 屋上の設備
     if hh_[i] > 9 and area[i] > 130 and foot[i].distance(NEARL) < 160 and style[i][0] not in (3, 9):
