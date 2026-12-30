@@ -69,4 +69,24 @@ def hydrant(hi):
     p.box((0, 0, 2.16), (.4, .025, .3), "#e9e7df", 3, .006 if hi else 0); p.box((0, 0, 2.16), (.34, .03, .06), "#a8322a", 3); return p
 def postbox(hi):
     p = Part(); b = .035 if hi else 0; R = "#c4161a"; p.box((0, 0, .32), (.12, .12, .64), R, 3); p.box((0, 0, .02), (.36, .36, .04), "#7d7a72", 10); p.box((0, 0, .98), (.46, .38, .72), R, 3, b, 3); p.box((0, -.02, 1.355), (.49, .43, .05), R, 3, .02 if hi else 0, 2); p.box((0, -.196, 1.2), (.36, .02, .045), "#111", 3) if False else p.box((0, -.196, 1.2), (.36, .02, .045), "#111111", 3); p.box((0, -.2, 1.245), (.38, .035, .02), "#d9dad8", 4); p.box((0, -.193, .95), (.3, .008, .22), "#ece9df", 3); p.box((0, -.198, .97), (.24, .005, .02), "#a8322a", 3); return p
-JOBS = dict(vend=vend, ac=ac, vent=vent, meter=meter, manhole=manhole, tank=tank, antenna=antenna, duct=duct, guide=guide, hydrant=hydrant, postbox=postbox)
+def rrail(hi):
+    """滝通りの川沿いの柵(2m): 厚い平手すり・川側へ反る支柱・3本の横桟・苔のついた基礎(Mapillaryの写真で確認)"""
+    from parts_bridge import beam
+    p = Part(); C, D = "#4d3a36", "#3b2c29"; b = .012 if hi else 0; p.box((1, -.02, .06), (2.02, .34, .3), "#6d6b5a", 10, .02 if hi else 0)
+    beam(p, (0, .02, .99), (2.02, .02, .99), .2, .075, C, 14, b); beam(p, (0, -.03, .93), (2.02, -.03, .93), .1, .05, D, 0)
+    for h, y in ((.34, -.02), (.52, -.05), (.70, -.06)): beam(p, (0, y, h), (2.02, y, h), .045, .075, C, 14, b)
+    P = [(.0, .18), (-.09, .36), (-.12, .56), (-.10, .76), (-.02, .95)]
+    for x in ((.05, .13) if hi else (.09,)):
+        for (y0, z0), (y1, z1) in zip(P, P[1:]): beam(p, (x, y0, z0), (x, y1, z1), .028 if hi else .1, .085, D, 0)
+    return p
+def lamp2(hi):
+    """滝通りの街灯: 曲がった腕に六角の灯籠が2つ下がる(Mapillaryの写真で確認)。腕は +x(道路側)"""
+    p = Part(); C, n = "#1f3a31", 12 if hi else 6; p.lathe([(.15, 0), (.15, .1), (.105, .16), (.1, 1.0), (.075, 1.08), (.06, 4.4), (0, 4.4)], "#27231f", 3, n)
+    A = [(0, 4.3), (.05, 4.62), (.2, 4.82), (.45, 4.9), (1.35, 4.88)]
+    for (x0, z0), (x1, z1) in zip(A, A[1:]): p.cyl((x0, 0, z0), (x1, 0, z1), .032, C, 3, 8 if hi else 5)
+    p.cyl((0, 0, 4.25), (.5, 0, 4.87), .016, C, 3, 5)
+    for x in (.55, 1.2):
+        M = Matrix.Translation((x, 0, 4.2)); p.cyl((x, 0, 4.62), (x, 0, 4.9), .016, C, 3, 5); p.lathe([(.11, 0), (.16, .36)], "#e6ead9", 9, 6, M); p.lathe([(.25, .34), (.24, .38), (.09, .47), (.05, .5), (0, .52)], C, 3, 6, M); p.lathe([(0, -.05), (.06, -.04), (.125, 0), (.125, .02)], C, 3, 6, M)
+        if hi: [p.cyl(M @ Vector((.115*math.cos(a), .115*math.sin(a), 0)), M @ Vector((.168*math.cos(a), .168*math.sin(a), .36)), .011, C, 3, 5) for a in np.arange(6)*math.pi/3]
+    return p
+JOBS = dict(vend=vend, ac=ac, vent=vent, meter=meter, manhole=manhole, tank=tank, antenna=antenna, duct=duct, guide=guide, hydrant=hydrant, postbox=postbox, rrail=rrail, lamp2=lamp2)

@@ -20,7 +20,16 @@
 - 車、橋、自販機、室外機、マンホールなどの部品は、Blender の造形機能を Python から呼び出して作っています(`scripts/parts_*.py`)。近くでは細かい形、遠くでは簡略形に切り替わります。
 - あじさい橋(赤い高欄と擬宝珠)、旭橋(1933年、38.5mの鉄筋コンクリートのアーチ)、千歳橋(1930年、25.5m)は公開資料と写真を参考にしました。参考: [旭橋](https://tabi-mag.jp/kn0447) / [千歳橋](https://tabi-mag.jp/kn0448/) / [文化遺産オンライン](https://online.bunka.go.jp/heritages/detail/213617) / [土木学会](https://committees.jsce.or.jp/heritage/node/367)。寸法の細部は目視による近似です。
 - 箱根湯本駅のホーム(波形屋根・アーチ・線路・列車)は、PLATEAU の屋根の折れ目の座標と、OpenStreetMap の線路・ホームの形に沿って `scripts/station.py` と `scripts/parts_station.py` で作っています。外観は Wikimedia Commons の写真(File:Hakone-Yumoto Station square 20110831.jpg、File:Hakone-Yumoto platforms 20160805.jpg ほか)を目視で参考にしました。停車中の列車は小田急70000形を参考にした近似でロゴはなく、もう1本の赤い電車、売店・ベンチ・照明の位置、寸法の細部は推定です。
-- 湯本橋など、資料で確かめられなかった橋の高欄、川の段差や石の位置、窓枠・雨樋・側溝の細部は**想像による描き込み**です。のぼりと立て看板の文字は一般的な言葉です。
+- 湯本橋の高欄、滝通りの歩道・柵・街灯・川沿いの木立、箱根路 開雲と月の宿 紗らの外観、国道の路面標示とひさしは、[Mapillary](https://www.mapillary.com/) の街角写真を目視で参考にしました。投稿者: alt9800(2026年4月29日)、yumechan(2026年2月23日)、Neo0717(2024年2月4日)。写真は [CC BY-SA](https://help.mapillary.com/hc/en-us/articles/115001770409-CC-BY-SA-license-for-open-data) で公開されているもので、写真そのものはこのアプリに含めていません。寸法と細かい位置は目分量です。
+- 早雲寺一帯(本堂・惣門・瓦門・鐘楼・北条五代の墓・門前の石畳)は、PLATEAUの建物枠・OSMの道・航空写真で位置を合わせ、次の公開写真を目視で参考にして造形しました。写真そのものは含めていません。
+  - Wikimedia Commons: [本堂](https://commons.wikimedia.org/wiki/File:Hond%C5%8D_of_S%C5%8Dun-ji.jpg)・[北条五代の墓](https://commons.wikimedia.org/wiki/File:Late_H%C5%8Dj%C5%8D_Clan%27s_Graves.jpg)(立花左近、CC BY-SA 3.0)、[道沿いの門](https://commons.wikimedia.org/wiki/File:Sounzenji,Temple,Odawara_-_panoramio.jpg)(ikm、CC BY-SA 3.0)
+  - Flickr(CCライセンス): cyberwonk さんの [本堂](https://www.flickr.com/photos/cyberwonk/25450041351/)・[梵鐘](https://www.flickr.com/photos/cyberwonk/15079307583/)・[惣門](https://www.flickr.com/photos/cyberwonk/53016542698/)
+  - Mapillary: mura さん(2018年1月14日、CC BY-SA)の門前と参道
+  - 推定したもの: 北条五代の墓の正確な位置、墓地の墓石、境内の庭石と植木、小堂と石碑の位置
+- 建物の輪郭は PLATEAU と OpenStreetMap を重ねて照合し(経路と早雲寺の近くでは重なりの中央値99.9%)、階数は OpenStreetMap の `building:levels` を優先しています。
+- 川の堰と石組みの位置、駐車場の車の列、早雲寺の樹冠の範囲は、国土地理院の空中写真(全国最新写真)から読み取った座標です。堰の高さと車の車種・色は推定です。
+- 駅前と商店街は Flickr の [Yuan](https://www.flickr.com/photos/js755332/43792175992/) さん・[jun560](https://www.flickr.com/photos/47741487@N06/52742335649/) さんの写真(CCライセンス)とも見比べました。
+- 資料で確かめられなかった歩行者用の橋の高欄、川の段差や石の位置、窓枠・雨樋・側溝の細部は**想像による描き込み**です。のぼりと立て看板の文字は一般的な言葉です。
 
 ## 操作と画質
 

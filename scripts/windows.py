@@ -7,7 +7,7 @@ for q_ in WP:
     i, p0, p1, n_, zl, zh = q_[:6]; Lw = q_[6]; zt = min(q_[7], q_[8]); S_ = style[i][0]; mid = (p0+p1)/2
     dN = NEARL.distance(LineString([p0, p1])); h = HS[i]; ev = min(max(hh_[i], 2.6), 60); L_ = min(max(Lw, .5), 100)
     if dN > 75 or Lw < 1.5 or S_ in (2, 3, 4, 9): continue
-    nF_ = max(1, int(ev/3.05+.3)); fh = ev/nF_; cw = {1: 3.7, 5: 5.2, 6: 4.6, 7: 1.85, 8: 2.5, 10: 3.1}.get(S_, 2.1+1.2*fr1(h*17.3)); nc = max(1, int(L_/cw)); cw = L_/nc; t_ = (p1-p0)/np.hypot(*(p1-p0)); yw = face_(n_); acc = [v**1.2 for v in style[i][2]]
+    nF_ = int(nF[i]); fh = ev/nF_; cw = {1: 3.7, 5: 5.2, 6: 4.6, 7: 1.85, 8: 2.5, 10: 3.1}.get(S_, 2.1+1.2*fr1(h*17.3)); nc = max(1, int(L_/cw)); cw = L_/nc; t_ = (p1-p0)/np.hypot(*(p1-p0)); yw = face_(n_); acc = [v**1.2 for v in style[i][2]]
     zg_ = float(ground(*(mid+n_*.4)[:, None])[0]); hid = [unary_union([foot[j] for j in FT.query(LineString([p0, p1]).buffer(1.5)) if j != i])][0]
     for fy in range(nF_):
         for fx in range(nc):

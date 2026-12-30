@@ -172,9 +172,10 @@ for k in OVER:
     log("removed (on road)", k, foot[k].centroid.coords[0], round(foot[k].area)); foot[k] = foot[k].centroid.buffer(.01); bl[k] = (*bl[k][:4], .01, bl[k][5])
 _kp = [j for j in range(len(walls)) if int(wuv3[j].flat[0]*2048) not in OVER]; walls, wuv, wuv2, wuv3 = ([a_[j] for j in _kp] for a_ in (walls, wuv, wuv2, wuv3)); _kr = ~np.isin(rid, OVER); roofs, rid, incore = roofs[_kr], rid[_kr], incore[_kr]
 WP = [q for q in WP if q[0] not in OVER]
+exec(open(ROOT/"scripts/sounji.py", encoding="utf-8").read())      # 早雲寺一帯
 put("wall", np.concatenate(walls), np.concatenate(wuv), np.concatenate(wuv2), np.concatenate(wuv3)); bl = np.array(bl)
 log("buildings", len(foot), "LOD2", nl2, "基部と地形の差 median/5%/95%", np.percentile(bl[:, 2]-bl[:, 5], [50, 5, 95]).round(2))
-FOOT = unary_union(foot); footc = FOOT.intersection(corebox)
+FOOT = unary_union(foot+SJ_SOLID); footc = FOOT.intersection(corebox)
 
 # ---------- 橋 ----------
 width = dict(motorway=9.5, trunk=9, trunk_link=6, secondary=8, tertiary=6.5, unclassified=5, residential=4.5, service=4, pedestrian=4, footway=2.4, path=1.8, steps=2, track=3)
@@ -371,7 +372,7 @@ for l in lamps:
     if q is not None: _l.append([*q, l[2]])
 for k_, q in enumerate(np.arange(6, 300, 24)):      # 駅前通りは歩道の上に街灯を両側交互に
     p, p2 = np.array(R.interpolate(q).coords[0]), np.array(R.interpolate(q+1).coords[0]); d = p2-p; nr = np.array([-d[1], d[0]])/np.hypot(*d)*(1 if k_ % 2 else -1); _l.append([*(p+nr*3.9), np.arctan2(-nr[1], -nr[0])])
-lamps = np.array(_l); pt = shapely.points(lamps[:, :2]); m = (shapely.distance(pt, FOOT) > .5)&(shapely.distance(pt, FOOT) < 28)&~shapely.contains_xy(WATER, lamps[:, 0], lamps[:, 1])&~shapely.contains_xy(dk, lamps[:, 0], lamps[:, 1]); lamps = lamps[m]
+lamps = np.array(_l); pt = shapely.points(lamps[:, :2]); m = (shapely.distance(pt, FOOT) > .5)&(shapely.distance(pt, FOOT) < 28)&~shapely.contains_xy(WATER, lamps[:, 0], lamps[:, 1])&~shapely.contains_xy(SJ_CLEAR, lamps[:, 0], lamps[:, 1])&~shapely.contains_xy(dk, lamps[:, 0], lamps[:, 1]); lamps = lamps[m]
 keep = []
 for l in lamps:
     if all((l[0]-q[0])**2+(l[1]-q[1])**2 > 14**2 for q in keep): keep.append(l)

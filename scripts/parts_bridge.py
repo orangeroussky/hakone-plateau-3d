@@ -40,7 +40,7 @@ def island(p, x, y, g, rx, ry, h, hi):
             t = (j+.4)/6; q = 1.0-.16*t; C = 2*math.pi*math.sqrt((rx*rx+ry*ry)/2)*q; n = int(C/.42)
             for i in range(n): a = (i+.5*(j%2))*2*math.pi/n; P.append((x+rx*q*math.cos(a), y+ry*q*math.sin(a), g-.15+(h+.12)*t))
         stones(p, P, .25, hi)
-def giboshi(p, x, y, z, r, hi): p.lathe([(r, z), (r*1.12, z+.02), (r*1.12, z+.07), (r*.8, z+.1), (r*.72, z+.14), (r*1.02, z+.2), (r*1.05, z+.26), (r*.7, z+.33), (r*.16, z+.38), (0, z+.41)], "#1d1a19", 3, 14 if hi else 7, Matrix.Translation((x, y, 0)))
+def giboshi(p, x, y, z, r, hi): p.lathe([(r, z), (r*1.12, z+.02), (r*1.12, z+.07), (r*.8, z+.1), (r*.72, z+.14), (r*1.02, z+.2), (r*1.05, z+.26), (r*.7, z+.33), (r*.16, z+.38), (0, z+.41)], "#2f5a4a", 3, 14 if hi else 7, Matrix.Translation((x, y, 0)))
 def red_rail(p, L, y, z, hi):
     b = .02 if hi else 0; N = max(1, int(L/10)); X = np.linspace(0, L, N+1)
     for a, c in zip(X, X[1:]):
@@ -100,7 +100,12 @@ def build(i, style):
         else:
             h = .5 if hw < 1.5 else .95; girders(p, L, hw, z, h, 2 if hw < 1.5 else 4 if hw < 3 else 6, hi); [abut(p, x, 0, hw, z(x), g(x), s) for x, s in ((0, 1), (L, -1))]
             for s in (1, -1):
-                if style == "bal":
+                if style == "yumoto":      # 角柱と横桟の生成り色の高欄(Mapillaryの写真で確認)
+                    y = s*(hw-.14); C_ = "#c9c2ae"; bv = .02 if hi else 0; beam(p, (0, y, z(0)+.12), (L, y, z(L)+.12), .42, .26, "#6e5145", 10, bv); beam(p, (0, y, z(0)+1.03), (L, y, z(L)+1.03), .26, .2, C_, 10, bv)
+                    for h_ in (.44, .72): beam(p, (0, y, z(0)+h_), (L, y, z(L)+h_), .1, .12, C_, 10, .01 if hi else 0)
+                    for x in np.linspace(.15, L-.15, int(L/2.1)+1): p.box((x, y, z(x)+.6), (.2, .22, .8), C_, 10, bv)
+                    for x in (0, L): p.box((x, y, z(x)+.66), (.5, .5, 1.3), C_, 10, bv)
+                elif style == "bal":
                     baluster(p, L, s*(hw-.12), z, hi)
                     for x in (0, L): p.box((x, s*(hw-.12), z(x)+.7), (.6, .55, 1.4), CON, 10, .04 if hi else 0); p.box((x, s*(hw-.12), z(x)+1.44), (.72, .66, .12), CON, 10, .03 if hi else 0)
                 else: tube_rail(p, L, s*(hw-.1), z, hi, BRN if style == "brown" else MET, (.35, .6, .85, 1.1) if style == "brown" else (.45, .75, 1.05), 1.8 if style == "brown" else 2.2, .024 if style == "brown" else .04)
@@ -112,5 +117,5 @@ def build(i, style):
             for x0, x1, zg, ze in ((-3.2, .1, d["ge"][0]-d["z"][0], z(0)), (L+3.2, L-.1, d["ge"][1]-d["z"][0], z(L))): beam(p, (x0, 0, max(zg+.05, ze-.12)-.3), (x1, 0, ze+.062-.3), hw*2+2.2, .6, "#4a4a49", 0)
         return p
     return go
-STYLE = {"bra": (0, "brown"), "brb": (1, "bal"), "brc": (2, "metal"), "brd": (3, "lantern"), "bre": (4, "metal"), "brf": (5, "metal"), "brg": (6, "metal"), "brh": (7, "globe"), "bri": (8, "metal"), "brj": (9, "metal"), "brk": (10, "brown"), "brl": (17, "ajisai"), "brm": (18, "metal"), "brn": (24, "bal")}
+STYLE = {"bra": (0, "yumoto"), "brb": (1, "bal"), "brc": (2, "metal"), "brd": (3, "lantern"), "bre": (4, "metal"), "brf": (5, "metal"), "brg": (6, "metal"), "brh": (7, "globe"), "bri": (8, "metal"), "brj": (9, "metal"), "brk": (10, "brown"), "brl": (17, "ajisai"), "brm": (18, "metal"), "brn": (24, "bal")}
 JOBS = {n: build(i, s) for n, (i, s) in STYLE.items()}

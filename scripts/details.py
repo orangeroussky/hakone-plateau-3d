@@ -64,13 +64,22 @@ for i in range(nb):
     elif shop[i]: style[i] = (7, (.55, .48, .37), (.09, .06, .04), 0) if h % 6 == 0 and hh_[i] < 10 else (0, FC.SHOP[h % 8], [(.12, .1, .09), (.30, .15, .10), (.5, .47, .42)][h % 3], 0)
     elif hh_[i] < 9.5 and area[i] < 260: style[i] = (7, (.56, .50, .40), (.10, .065, .045), 0) if h % 9 == 0 else (10, FC.HOUSE[h % 7], (.16, .12, .1), 0)
     else: style[i] = (0, FC.SHOP[h % 4], (.2, .18, .16), 0)
-json.dump([[s_[0], *s_[1], *s_[2], int(shop[i])] for i, s_ in enumerate(style)], open(ROOT/"public/facades.json", "w"))
-nF = np.maximum(1, np.floor(np.maximum(hh_, 2.6)/3.05+.3)); FH = np.maximum(hh_, 2.6)/nF
+nF = np.maximum(1, np.floor(np.maximum(hh_, 2.6)/3.05+.3)); lv_ = 0
+for e in OB_:      # 階数: OSM の building:levels を優先(階高が不自然になる値は採らず、高さからの推定のまま)
+    q_ = e["tags"].get("building:levels", "")
+    if e["type"] != "way" or "building" not in e["tags"] or not q_.isdigit() or len(e.get("geometry", [])) < 4: continue
+    pg = Polygon(llxy(e)).buffer(0)
+    for i in FT.query(pg):
+        if pg.intersection(foot[i]).area > .6*foot[i].union(pg).area and 2.35 <= max(hh_[i], 2.6)/int(q_) <= 5.7: lv_ += int(nF[i] != int(q_)); nF[i] = int(q_)
+FH = np.maximum(hh_, 2.6)/nF; log("levels from OSM, changed", lv_)
+json.dump([[s_[0], *s_[1], *s_[2], int(shop[i]), int(nF[i])] for i, s_ in enumerate(style)], open(ROOT/"public/facades.json", "w"))
 SIGN = []; hw = 5.0; arc = 0; NRT = unary_union([street, R])
 def yaw(n): return round(float(np.arctan2(n[0], -n[1])), 3)
 def sign(text, p, z, n, w, h, st_, off=.18): SIGN.append([text, *v3(*(np.asarray(p)+np.asarray(n)*off), z), yaw(n), round(w, 2), round(h, 2), st_])
 def flat(w_):
     i, p0, p1, n, zl, zh, L_, e0, e1 = w_; return (i, p0, p1, n, zl, min(e0, e1), L_, abs(e0-e1) < .4 and zh-min(e0, e1) < .4)
+KAI = int(np.hypot(cen[:, 0]+442.6, cen[:, 1]+432.1).argmin())
+OFFT = unary_union([LineString(g) for _, t, g, _ in W if t.get('highway') in ('unclassified', 'residential', 'service', 'tertiary', 'secondary')]+[R.difference(TR.buffer(4))])
 front = {}      # 建物 -> 道路に面する最長の壁
 for w_ in WP:
     w_ = flat(w_)
@@ -83,6 +92,18 @@ for w_ in WP:
     if s_[0] == 2 and Lw > 1.5:
         for z in fl:
             if zl+1 < z < zh+.4: prism(p0, p1, n, 0, .75, z-.28, z+.18, 0); prism(p0, p1, n, 0, .55, z-.75, z-.28, 1)
+    elif i == KAI and Lw > 5:      # 開雲: 桃色がかった壁・青灰色の柱と床・横格子の手すり・1階は駐車場(Mapillaryの写真で確認)
+        g_ = max(zl, float(ground(*(mid+n*.8))[0])); t_ = (p1-p0)/Lw; st = [z for z in fl if zl+1.5 < z < zh-1.2]
+        for k_, z in enumerate(st):
+            o_ = 1.5; prism(p0, p1, n, 0, o_, z-.3, z+.06, 22)
+            if k_ == 0: prism(p0, p1, n, .1, o_-.05, z-1.15, z-.3, 23)
+            else:
+                for h_ in (.25, .5, .75, 1.0): prism(p0, p1, n, o_-.09, o_-.04, z+h_, z+h_+.05, 4)
+        if face and st:
+            prism(p0, p1, n, .02, .06, g_-.3, st[0]-1.1, 21)
+            for u_ in np.arange(.6, Lw-.3, 6.4): q = p0+t_*u_; prism(q-t_*.45, q+t_*.45, n, 0, 1.35, g_-.5, st[min(2, len(st)-1)], 22)
+            for u_ in np.arange(3.8, Lw-3, 12.8): q = p0+t_*u_; prism(q-t_*2.75, q+t_*2.75, n, .3, 1.2, g_-.4, st[0]-.3, 23)
+        if lev and zh > bl[i, 3]-1.8: prism(p0, p1, n, 0, 2.0, zh-.35, zh+.02, 22)
     elif s_[0] == 1 and Lw > 4.5:
         for z in fl:
             if zl+1.5 < z < zh-1.2:
@@ -102,14 +123,16 @@ for w_ in WP:
     if shop[i] and face and Lw > 2.2 and s_[0] not in (3, 9, 2, 4, 5):
         zg_ = float(max(ground(mid[:1]+n[:1]*1.5, mid[1:]+n[1:]*1.5)[0], zl)); south = n[1] > -.2 and mid[1] < np.interp(mid[0], [-300, 60], [-190, 60]); 
         if zh-zg_ < 3: continue
-        if south and mid[0] > -78 and dd > 5:
-            o1 = max(2.9, min(6.4, dd-3.75)); prism(p0, p1, n, 0, o1, zg_+3.4, zg_+3.5, 6, zg_+3.38); prism(p0, p1, n, 0, o1, zg_+3.3, zg_+3.36, 0); prism(p0, p1, n, o1, o1+.08, zg_+2.98, zg_+3.5, 0); [prism(p0+(p1-p0)*t_/Lw-(p1-p0)/Lw*.3, p0+(p1-p0)*t_/Lw+(p1-p0)/Lw*.3, n, o1*.5-.3, o1*.5+.3, zg_+3.2, zg_+3.3, 12) for t_ in np.arange(1.5, Lw-.4, 3)]; arc += 1
-            for t_ in np.arange(.4, Lw, 4.5): pp = p0+(p1-p0)*t_/Lw+n*(o1-.15); post(pp[0], pp[1], zg_-.4, zg_+3.36, .12, 3)
+        oe_ = LineString([p0+n*(dd-3.75), p1+n*(dd-3.75)]); clr_ = OFFT.distance(oe_) > 3.4 and R.distance(oe_) > 3.6      # 脇道の車道には柱を立てない
+        old_ = mid[0] > -78 and south
+        if (old_ or mid[0] <= -78 and zlib.crc32(b"c%d" % i) % 5 > 0) and dd > 5 and (old_ or clr_ and TR.distance(Point(mid)) < 11):
+            o1 = max(2.9, min(6.4, dd-3.75)); prism(p0, p1, n, 0, o1, zg_+3.4, zg_+3.5, 6 if old_ else 9, zg_+3.38); prism(p0, p1, n, 0, o1, zg_+3.3, zg_+3.36, 0 if old_ else 10); prism(p0, p1, n, o1, o1+.08, zg_+2.98, zg_+3.5+(0 if old_ else .35*(i % 2)), 0 if old_ else 13); [prism(p0+(p1-p0)*t_/Lw-(p1-p0)/Lw*.3, p0+(p1-p0)*t_/Lw+(p1-p0)/Lw*.3, n, o1*.5-.3, o1*.5+.3, zg_+3.2, zg_+3.3, 12) for t_ in np.arange(1.5, Lw-.4, 3)]; arc += 1
+            for t_ in np.arange(.4, Lw, 4.5): pp = p0+(p1-p0)*t_/Lw+n*(o1-.15); post(pp[0], pp[1], zg_-.4, zg_+3.36, .12 if old_ else .1, 3 if old_ else 4)
         else: prism(p0, p1, n, 0, min(1.5, max(.5, dd-4)), zg_+3.05, zg_+3.13, 7 if s_[0] == 6 else [7, 11, 9, 4, 6, 8][zlib.crc32(b"a%d" % i) % 6], zg_+2.6)
 log("arcade", arc, "detail walls", len(DT))
 # ---------- 看板 (店名はOSMに登録された名称) ----------
-done = set()
-for (x, y), tx, st_, w_, h_, dz in [((-328, -228), "はつ花本店", 10, 5.2, 1.7, 1.5), ((-328, -228), "はつ花本店", 10, 5.2, 1.7, 1.5), ((-153, -112), "横浜銀行", 9, 4, .8, 1.2), ((-218, -168.5), "さがみ信用金庫", 9, 5, .8, 1.0), ((81, -119), "湯本富士屋ホテル", 9, 13, 1.7, 1.4), ((-343, -288), "吉 池", 8, 6, 2, 1.6), ((-836, -485), "天成園", 9, 7, 2, 1.5), ((-454, -438), "箱根路 開雲", 9, 6, 1.0, 1.3)]:
+done = {KAI}      # 開雲の看板は下で柱の間に縦書きで付ける
+for (x, y), tx, st_, w_, h_, dz in [((-328, -228), "はつ花本店", 10, 5.2, 1.7, 1.5), ((-328, -228), "はつ花本店", 10, 5.2, 1.7, 1.5), ((-153, -112), "横浜銀行", 9, 4, .8, 1.2), ((-218, -168.5), "さがみ信用金庫", 9, 5, .8, 1.0), ((81, -119), "湯本富士屋ホテル", 9, 13, 1.7, 1.4), ((-343, -288), "吉 池", 8, 6, 2, 1.6), ((-836, -485), "天成園", 9, 7, 2, 1.5), ((-548, -431), "山家荘", 11, 6.5, 2.0, 2.2)]:
     i = int(np.hypot(cen[:, 0]-x, cen[:, 1]-y).argmin()); cd = sorted([flat(q) for q in WP if q[0] == i and q[5] > bl[i, 3]-2.5 and q[6] > w_*.8], key=lambda q: -q[6]*(1.6 if q[3]@(np.array([-300., -195.] if tx[0] == "は" else shapely.ops.nearest_points(R, Point(cen[i]))[0].coords[0])-cen[i]) > 0 else .5))
     for q in cd[:2 if tx[0] == "は" else 1]: sign(tx, (q[1]+q[2])/2, q[5]-dz, q[3], w_, h_, st_, 1.0 if style[i][0] == 7 else .25)
     done.add(i); log("big sign", tx, len(cd))
@@ -176,6 +199,12 @@ if _c:
     for e_ in (1, -1):
         for a_, l_ in ((np.pi/2+.9, .2), (np.pi/2-.55, .3)):
             t_ = tn*np.cos(a_); w_ = tn*np.sin(a_)*.02; b_ = q_+n*e_*.1; quad([*(b_-w_), cz], [*(b_+w_), cz+.02], [*(b_+w_+t_*l_), cz+np.sin(a_)*l_+.02], [*(b_-w_+t_*l_), cz+np.sin(a_)*l_], 4)
+for (x, y), nx_, tx, st_, w__, h__, o__ in (((-442.6, -432.1), (-.16, .99), "|箱根路 開雲", 9, .5, 1.9, 1.24), ((-495.1, -442.), (1., .08), "紗ら", 12, 5.0, 2.0, .3)):      # 写真で確認した看板
+    i = int(np.hypot(cen[:, 0]-x, cen[:, 1]-y).argmin()); q = max((w_ for w_ in WP if w_[0] == i and w_[3]@np.array(nx_) > .9 and w_[4] < bl[i, 2]+3), key=lambda w_: w_[6] if tx[0] == '|' else w_[1][1]); t_ = (q[2]-q[1])/q[6]
+    if tx[0] == "|": u_ = 3.8+12.8*2; sign(tx, q[1]+t_*u_, B0[i]+1.0, q[3], w__, h__, st_, o__)
+    else: prism(q[1], q[2], q[3], 0, .2, q[5]-3.0, q[5]-.3, 0); sign(tx, (q[1]+q[2])/2, q[5]-1.65, q[3], w__, h__, st_, o__)
+_sg = lambda k, u, v, z: (lambda c, a: (c[0]+u*np.cos(a)-v*np.sin(a), c[1]+u*np.sin(a)+v*np.cos(a), float(np.ravel(ground(c[0], c[1]))[0])+z, (np.sin(a), -np.cos(a))))(SJ[k], np.radians(SJ[k][2]))      # 早雲寺の額・石柱・門札
+for k, u, v, z, tx, w__, h__, st_ in (("gate", 0, -.61, 3.62, "金湯山", 1.5, .46, 13), ("tgate", -2.95, -1.88, 1.6, "|早雲禅寺", .3, 1.7, 9), ("tgate", 1.75, -.24, 1.75, "|早雲寺", .2, 1.1, 9)): x_, y_, z_, n_ = _sg(k, u, v, z); sign(tx, (x_, y_), z_, n_, w__, h__, st_, .012)
 # 紗らの玄関: 黒い門構え・木の壁・丸い月あかり
 gw_ = [w_ for w_ in WP if w_[0] == gi and w_[6] > 5 and w_[3][1] > .7 and w_[4] < bl[gi, 2]+3]
 if gw_:

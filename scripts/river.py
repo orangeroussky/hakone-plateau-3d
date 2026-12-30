@@ -15,14 +15,12 @@ for nm, l in CLN:
     s = np.arange(0, l.length, 2.); c = np.array([l.interpolate(q).coords[0] for q in s]); c = gaussian_filter1d(c, 3, axis=0); t = np.gradient(c, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]+1e-9; PT.append(c); TG.append(t)
 KD = cKDTree(np.concatenate(PT)); TGA = np.concatenate(TG); DKA = unary_union([d[1] for d in DECKS]).buffer(7); AJ = Point(50, -27)
 weirs, wt_ = [], []; rocks2 = []
-for nm, l in CLN:
-    s = 18.
-    while s < l.length-18:
-        p = np.array(l.interpolate(s).coords[0]); step = rv.uniform(26, 44)
-        if AJ.distance(Point(p)) < 90: step = rv.uniform(20, 28)
-        t = TGA[KD.query(p)[1]]; n = np.array([-t[1], t[0]]); cut = LineString([p-n*22, p+n*22]).intersection(WATER); segs = [g for g in (cut.geoms if hasattr(cut, "geoms") else [cut]) if g.geom_type == "LineString" and g.length > 4]
-        if segs and not DKA.contains(Point(p)):
-            g = max(segs, key=lambda g: -g.distance(Point(p))*10+g.length); a, b = np.array(g.coords[0]), np.array(g.coords[-1]); h = rv.uniform(.45, .8); weirs.append((a, b, t, h)); m = max(6, int(np.hypot(*(b-a))/1.1)); u = np.linspace(-.02, 1.02, m+1)[:, None]; base = a+(b-a)*u; wob = gaussian_filter1d(rv.normal(0, .5, m+1), 1)[:, None]
+# 堰・石組み・早瀬の位置は国土地理院の空中写真(全国最新写真)で読み取った座標 (x東 y北, 高さ)
+for A_, B_, h in (((78, 13), (89, -4), 1.0), ((30, -33), (45, -44), .6), ((20, -45), (33, -58), .6), ((-68, -160), (-58, -168), .55), ((-211, -252), (-216, -278), 1.1)):
+    if 1:
+        A_, B_ = np.array(A_, float), np.array(B_, float); p = (A_+B_)/2; n = (B_-A_)/np.hypot(*(B_-A_)); t = np.array([-n[1], n[0]]); t = t*np.sign(t@TGA[KD.query(p)[1]]); cut = LineString([p-n*24, p+n*24]).intersection(WATER); segs = [g for g in (cut.geoms if hasattr(cut, "geoms") else [cut]) if g.geom_type == "LineString" and g.length > 4]
+        if segs:
+            g = max(segs, key=lambda g: -g.distance(Point(p))*10+g.length); a, b = np.array(g.coords[0]), np.array(g.coords[-1]); weirs.append((a, b, t, h)); m = max(6, int(np.hypot(*(b-a))/1.1)); u = np.linspace(-.02, 1.02, m+1)[:, None]; base = a+(b-a)*u; wob = gaussian_filter1d(rv.normal(0, .5, m+1), 1)[:, None]
             R = [(-8, .02), (-3, h*.55), (-.5, h*.95), (0, h), (.22, h*.86), (.42, h*.45), (.55, .06), (.9, -.04)]; P = []
             for ds, dz in R: q = base+t*(ds+(wob*.35 if ds > -4 else 0)); P.append(np.column_stack([q, wz_(q)+dz]))
             for i in range(len(P)-1):
@@ -34,7 +32,18 @@ for nm, l in CLN:
             for e_, sg in ((a, -1), (b, 1)):       # 堰の両袖の石積み
                 for ds in np.arange(-3, 6, .7):
                     for o_ in (0, .7, 1.4): q = e_+(b-a)/W_*sg*(o_+.2)+t*(ds+rv.normal(0, .15)); rocks2.append((q, rv.uniform(.4, .62), .12+o_*.22))
-        s += step
+rif = []; WB1 = WATER.buffer(1); DK5 = DKA.buffer(-5); shapely.prepare(WB1); shapely.prepare(DK5)
+def bed_(P_, w_, gap, sz, reg):      # 水面から頭を出す石の帯。reg=並べた石組み
+    l_ = LineString(P_); 
+    for s in np.arange(0, l_.length, gap):
+        p = np.array(l_.interpolate(s).coords[0]); t = TGA[KD.query(p)[1]]; n = np.array([-t[1], t[0]])
+        for v in np.arange(-w_, w_, gap):
+            q = p+n*(v+(gap/2 if reg and int(round(s/gap)) % 2 else 0))+(rv.normal(0, .12, 2) if reg else rv.uniform(-gap/2, gap/2, 2))
+            if WB1.contains(Point(q)) and not DK5.contains(Point(q)) and (reg or rv.random() < .72): rocks2.append((q, sz*rv.uniform(.8, 1.2) if reg else sz*rv.uniform(.55, 1.6), -.08))
+        if int(round(s/gap)) % max(1, int(7/gap)) == 0: rif.append((p-n*w_*.7, p+n*w_*.7, t, .3))
+for P_, w_ in (([(87, 6), (104, 14)], 13), ([(-212, -265), (-197, -266)], 13)): bed_(P_, w_, 1.5, .62, False)      # 堰の下の捨て石
+for P_ in ([(-410, -398), (-427, -399)], [(-509, -398), (-535, -400)], [(-577, -391), (-598, -389)]): bed_(P_, 9, 1.55, .6, True)      # 須雲川の石組み
+for P_ in ([(-8, -62), (-22, -80), (-34, -110), (-44, -140)], [(-300, -200), (-280, -225), (-262, -250)], [(112, 22), (135, 45)], [(-325, -330), (-345, -350)]): bed_(P_, 10, 2.1, .55, False)      # 早瀬の転石
 wt_ = np.array(wt_); nz_ = np.cross(wt_[:, 1]-wt_[:, 0], wt_[:, 2]-wt_[:, 0])[:, 2]; wt_[nz_ < 0] = wt_[nz_ < 0][:, ::-1]; put("water", np.concatenate([drape(WATER, WZ, 0), wt_]))
 for ring in [r for p in (WATER.geoms if hasattr(WATER, "geoms") else [WATER]) for r in [p.exterior, *p.interiors]]:   # 水際の巨石
     for s in np.arange(0, ring.length, 1.15):
@@ -46,6 +55,6 @@ PR["rock"] = [r for r in PR["rock"] if rv.random() < .5]+[[round(float(q[0]), 2)
 N_ = 2048; gx = CORE[0]+(np.arange(N_)+.5)/N_*1200; gz = -348+(np.arange(N_)+.5)/N_*1152; GX, GZ = np.meshgrid(gx, gz); XY = np.column_stack([GX.ravel(), -GZ.ravel()]); shapely.prepare(WATER); inw_ = shapely.contains_xy(WATER, *XY.T).reshape(N_, N_); px = 1200/N_
 sd = distance_transform_edt(~inw_)*px-distance_transform_edt(inw_)*px; near_ = (abs(sd) < 34).ravel(); dirv = np.zeros((N_*N_, 2)); dd, ii = KD.query(XY[near_]); dirv[near_] = TGA[ii]; foam = np.zeros(N_*N_)
 KP = cKDTree(XY[near_]); NI = np.flatnonzero(near_)
-for a, b, t, h in weirs:
-    m = (a+b)/2; W_ = np.hypot(*(b-a)); u = (b-a)/W_; k = NI[KP.query_ball_point(m, W_/2+22)]; r = XY[k]-m; s = r@t; v = abs(r@u); f = np.where(s > -.3, np.exp(-np.maximum(s, 0)/6.5), np.exp(s*2.5)*.8)*np.clip((W_/2+1-v)/1.5, 0, 1); foam[k] = np.maximum(foam[k], f)
+for a, b, t, h in weirs+rif:
+    m = (a+b)/2; W_ = np.hypot(*(b-a)); u = (b-a)/W_; k = NI[KP.query_ball_point(m, W_/2+22)]; r = XY[k]-m; s = r@t; v = abs(r@u); f = np.where(s > -.3, np.exp(-np.maximum(s, 0)/6.5), np.exp(s*2.5)*.8)*(.55 if h < .4 else 1)*np.clip((W_/2+1-v)/1.5, 0, 1); foam[k] = np.maximum(foam[k], f)
 ln_ = .5+.5*foam; img = np.stack([128+dirv[:, 0]*ln_*127, 128-dirv[:, 1]*ln_*127, 128+np.clip(sd.ravel(), -31, 31)*4], 1).clip(0, 255).astype(np.uint8).reshape(N_, N_, 3); Image.fromarray(img).save(ROOT/"public/flow.png", optimize=True); log("river weirs", len(weirs), "rocks", len(PR["rock"]))
